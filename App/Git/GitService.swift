@@ -84,8 +84,7 @@ final class GitService: NSObject {
         }
         let value = dict["value"] ?? NSNull()
         let data = try JSONSerialization.data(withJSONObject: ["v": value])
-        struct Box: Decodable { let v: T }
-        return try JSONDecoder().decode(Box.self, from: data).v
+        return try JSONDecoder().decode(GitValueBox<T>.self, from: data).v
     }
 
     static func friendly(_ message: String) -> String {
@@ -342,3 +341,5 @@ final class GitHTTPHandler: NSObject, WKScriptMessageHandlerWithReply {
         }
     }
 }
+
+private struct GitValueBox<T: Decodable>: Decodable { let v: T }

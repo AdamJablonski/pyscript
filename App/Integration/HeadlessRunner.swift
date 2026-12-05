@@ -23,7 +23,7 @@ final class HeadlessRunner: NSObject, WKScriptMessageHandler, WKNavigationDelega
     private var finished: CheckedContinuation<Void, Never>?
     private var loaded: CheckedContinuation<Void, Error>?
 
-    static let defaultTimeout: Duration = .seconds(25)
+    nonisolated static let defaultTimeout: Duration = .seconds(25)
 
     /// Runs `index.html` of a project and waits for `cider.shortcut.output()` or the timeout.
     func runProject(at root: URL, input: String?, timeout: Duration = defaultTimeout) async throws -> String {
