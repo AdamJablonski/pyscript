@@ -5,6 +5,7 @@ struct CiderApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = ProjectStore()
     @StateObject private var router = AppRouter.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -15,6 +16,12 @@ struct CiderApp: App {
                 .onOpenURL { router.handle(url: $0, store: store) }
                 .onReceive(NotificationCenter.default.publisher(for: .ciderQuickAction)) { _ in openPendingQuickAction() }
                 .onAppear { openPendingQuickAction() }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                    MLXProvider.releaseMemory()
+                }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { MLXProvider.releaseMemory() }
         }
     }
 

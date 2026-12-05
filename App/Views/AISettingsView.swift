@@ -8,6 +8,14 @@ struct AISettingsView: View {
 
     var body: some View {
         Form {
+            if let crashed = models.crashedWhileLoading {
+                Section {
+                    Label("Cider closed while loading \(crashed). The model probably needs more memory than this device has. Try a smaller one, such as Qwen3 1.7B.",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    Button("Dismiss") { models.crashedWhileLoading = nil }
+                }
+            }
             Section {
                 ForEach(models.allEntries) { entry in
                     ModelRow(entry: entry, models: models)
@@ -22,7 +30,7 @@ struct AISettingsView: View {
             } header: {
                 Text("On-device models")
             } footer: {
-                Text("Models download from Hugging Face and stay on this device. Each has its own license. This device has \(String(format: "%.0f", ModelManager.physicalMemoryGB)) GB of memory." + (MLXProvider.isSupported ? "" : " Local models need a real iPhone or iPad."))
+                Text("Models download from Hugging Face and stay on this device. Each has its own license. This device has \(String(format: "%.0f", ModelManager.physicalMemoryGB.rounded())) GB of memory" + memoryNote + "." + (MLXProvider.isSupported ? "" : " Local models need a real iPhone or iPad."))
             }
 
             Section("Built-in") {
@@ -75,6 +83,14 @@ struct AISettingsView: View {
     }
 }
 
+private extension AISettingsView {
+    var memoryNote: String {
+        let free = DeviceProfile.availableMemoryBytes
+        guard free > 0 else { return "" }
+        return String(format: "; Cider can use about %.1f GB right now", Double(free) / 1_073_741_824)
+    }
+}
+
 private struct ModelRow: View {
     let entry: ModelCatalog.Entry
     @ObservedObject var models: ModelManager
@@ -84,7 +100,14 @@ private struct ModelRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.name).font(.body.weight(.medium))
+                    HStack(spacing: 6) {
+                        Text(entry.name).font(.body.weight(.medium))
+                        if models.recommendedRepo == entry.repo {
+                            Text("Recommended").font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(Color.accentColor.opacity(0.15), in: Capsule())
+                        }
+                    }
                     Text(details).font(.caption).foregroundStyle(.secondary)
                     if let url = URL(string: entry.licenseURL) {
                         Link("License: \(entry.license)", destination: url).font(.caption)

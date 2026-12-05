@@ -10,7 +10,7 @@ final class AssistantViewModel: ObservableObject {
     @Published private(set) var canUndo = false
     @Published var errorMessage: String?
 
-    var contextBuilder = ContextBuilder()
+    var contextBuilder = ContextBuilder.forCurrentDevice
     var providerFactory: @MainActor () -> any LLMProvider = { ModelManager.shared.currentProvider() }
 
     private var generation: Task<Void, Never>?

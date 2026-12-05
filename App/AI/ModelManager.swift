@@ -17,13 +17,14 @@ enum ModelCatalog {
     static let entries: [Entry] = [
         Entry(repo: "mlx-community/Qwen3-4B-4bit", name: "Qwen3 4B",
               license: "Apache-2.0", licenseURL: "https://huggingface.co/Qwen/Qwen3-4B/blob/main/LICENSE",
-              approxSizeGB: 2.3, minMemoryGB: 8, notes: "Best overall quality. iPhone 15 Pro or newer."),
+              approxSizeGB: 2.3, minMemoryGB: 6,
+              notes: "Best overall quality. On 6 GB devices (iPhone 14 Pro, 15) it uses a shorter context; if Cider closes while loading it, use Qwen3 1.7B."),
         Entry(repo: "mlx-community/Phi-4-mini-instruct-4bit", name: "Phi-4 mini (3.8B)",
               license: "MIT", licenseURL: "https://huggingface.co/microsoft/Phi-4-mini-instruct/blob/main/LICENSE",
-              approxSizeGB: 2.2, minMemoryGB: 8, notes: "Strong reasoning, MIT license."),
+              approxSizeGB: 2.2, minMemoryGB: 8, notes: "Strong reasoning, MIT license. Its large vocabulary needs 8 GB (iPhone 15 Pro or newer)."),
         Entry(repo: "mlx-community/Qwen3-1.7B-4bit", name: "Qwen3 1.7B",
               license: "Apache-2.0", licenseURL: "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
-              approxSizeGB: 1.0, minMemoryGB: 6, notes: "Faster; for devices with 6 GB RAM."),
+              approxSizeGB: 1.0, minMemoryGB: 6, notes: "About twice as fast, with lower quality. Safe on 6 GB devices."),
         Entry(repo: "mlx-community/Qwen2.5-Coder-1.5B-Instruct-4bit", name: "Qwen2.5 Coder 1.5B",
               license: "Apache-2.0", licenseURL: "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct/blob/main/LICENSE",
               approxSizeGB: 0.9, minMemoryGB: 4, notes: "Small coding model for older devices."),
@@ -72,6 +73,18 @@ final class ModelManager: ObservableObject {
 
     nonisolated static var physicalMemoryGB: Double { Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824 }
 
+    /// The model to suggest on this device (largest one that should fit).
+    var recommendedRepo: String? {
+        DeviceProfile.current.recommendedRepo(in: ModelCatalog.entries, memoryGB: Self.physicalMemoryGB)
+    }
+
+    /// Set while a local model loads; still set at the next launch means iOS ended the app
+    /// during loading, almost always because the model was too large.
+    nonisolated static let loadingMarkerKey = "ai.loadingModel"
+
+    /// The model that was loading when the app last closed unexpectedly.
+    @Published var crashedWhileLoading: String?
+
     init(root: URL? = nil) {
         let base = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Models", isDirectory: true)
@@ -94,6 +107,8 @@ final class ModelManager: ObservableObject {
         } else {
             choice = FoundationModelsProvider.isAvailable ? .apple : .mock
         }
+        crashedWhileLoading = defaults.string(forKey: Self.loadingMarkerKey)
+        defaults.removeObject(forKey: Self.loadingMarkerKey)
         refreshStates()
     }
 

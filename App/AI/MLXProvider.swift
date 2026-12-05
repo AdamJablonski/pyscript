@@ -1,5 +1,6 @@
 import Foundation
 #if canImport(MLXLLM)
+import MLX
 import MLXLLM
 import MLXLMCommon
 import Tokenizers
@@ -18,6 +19,13 @@ struct MLXProvider: LLMProvider {
         return true
         #else
         return false
+        #endif
+    }
+
+    /// Unloads the model (memory warning or app in the background; iOS does not allow GPU work there).
+    static func releaseMemory() {
+        #if canImport(MLXLLM) && !targetEnvironment(simulator)
+        Task { await MLXEngine.shared.unload() }
         #endif
     }
 
@@ -56,14 +64,28 @@ actor MLXEngine {
         }
     }
 
+    private var isGenerating = false
+
+    /// Frees the model (memory warning, app in background, or a different model chosen).
     func unload() {
+        guard !isGenerating else {
+            Memory.clearCache()
+            return
+        }
         container = nil
         loadedDirectory = nil
+        Memory.clearCache()
     }
 
     private func load(_ directory: URL) async throws -> ModelContainer {
         if let container, loadedDirectory == directory { return container }
         container = nil
+        Memory.clearCache()
+        Memory.cacheLimit = DeviceProfile.current.gpuCacheLimitBytes
+        // If iOS ends the app while loading, the next launch can tell the user why.
+        UserDefaults.standard.set(directory.lastPathComponent.replacingOccurrences(of: "--", with: "/"),
+                                  forKey: ModelManager.loadingMarkerKey)
+        defer { UserDefaults.standard.removeObject(forKey: ModelManager.loadingMarkerKey) }
         let loaded = try await LLMModelFactory.shared.loadContainer(from: directory, using: TransformersTokenizerLoader())
         container = loaded
         loadedDirectory = directory
@@ -73,6 +95,11 @@ actor MLXEngine {
     private func generate(directory: URL, messages: [ChatMessage], options: GenerationOptions,
                           onChunk: @Sendable (String) -> Void) async throws {
         let model = try await load(directory)
+        isGenerating = true
+        defer {
+            isGenerating = false
+            Memory.clearCache()
+        }
         let system = messages.filter { $0.role == .system }.map(\.content).joined(separator: "\n\n")
         let history: [Chat.Message] = messages.filter { $0.role != .system }.map {
             $0.role == .user ? .user($0.content) : .assistant($0.content)
@@ -81,7 +108,7 @@ actor MLXEngine {
             model,
             instructions: system.isEmpty ? nil : system,
             generateParameters: GenerateParameters(maxTokens: options.maxTokens,
-                                                   maxKVSize: 16_384,
+                                                   maxKVSize: DeviceProfile.current.maxKVSize,
                                                    temperature: options.temperature,
                                                    topP: 0.95),
             // Qwen3 and similar: answer directly instead of emitting long <think> blocks.

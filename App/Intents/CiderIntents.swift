@@ -243,7 +243,7 @@ struct AskModelIntent: AppIntent {
         var messages = [ChatMessage(role: .system, content: "You are a concise, helpful assistant.")]
         if let project {
             let workspace = ProjectWorkspace(project: try lookupProject(project))
-            messages = ContextBuilder().messages(request: prompt, history: [], files: workspace.files,
+            messages = ContextBuilder.forCurrentDevice.messages(request: prompt, history: [], files: workspace.files,
                                                  openFile: workspace.openFile, read: { try? workspace.read($0) }, errors: [])
         } else {
             messages.append(ChatMessage(role: .user, content: prompt))

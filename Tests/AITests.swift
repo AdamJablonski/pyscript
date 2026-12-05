@@ -158,3 +158,20 @@ final class ModelCatalogTests: XCTestCase {
         XCTAssertFalse(ModelCatalog.isNeeded(".gitattributes"))
     }
 }
+
+final class DeviceProfileTests: XCTestCase {
+    func testTiers() {
+        // iPhone 14 Pro reports about 5.6 GB.
+        XCTAssertEqual(DeviceProfile.forMemory(gb: 5.6).tier, .medium)
+        XCTAssertEqual(DeviceProfile.forMemory(gb: 7.5).tier, .large)
+        XCTAssertEqual(DeviceProfile.forMemory(gb: 3.7).tier, .small)
+        XCTAssertLessThan(DeviceProfile.forMemory(gb: 5.6).maxKVSize, DeviceProfile.forMemory(gb: 7.5).maxKVSize)
+    }
+
+    func testRecommendedModelFor6GBIsQwen3_4B() {
+        let six = DeviceProfile.forMemory(gb: 5.6)
+        XCTAssertEqual(six.recommendedRepo(in: ModelCatalog.entries, memoryGB: 5.6), "mlx-community/Qwen3-4B-4bit")
+        XCTAssertEqual(six.recommendedRepo(in: ModelCatalog.entries, memoryGB: 3.7),
+                       "mlx-community/Qwen2.5-Coder-1.5B-Instruct-4bit")
+    }
+}
