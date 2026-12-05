@@ -30,12 +30,25 @@ jobs:
 
   build-and-test:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Select newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          # Xcode 26+ ships the Metal toolchain (needed to compile MLX shaders) as a separate component.
+          xcodebuild -downloadComponent MetalToolchain || echo "Metal toolchain download skipped"
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
+          restore-keys: spm-${{ runner.os }}-
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -65,9 +78,23 @@ jobs:
             -project Cider.xcodeproj \
             -scheme Cider \
             -destination "id=${{ steps.sim.outputs.udid }}" \
+            -clonedSourcePackagesDirPath SourcePackages \
+            -skipMacroValidation -skipPackagePluginValidation \
             -resultBundlePath TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             | tee xcodebuild.log | grep -E "error:|warning: .*Cider|Test Case|Executed|\*\* (BUILD|TEST)"
+
+      - name: Build for device (compiles the MLX code path)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Cider.xcodeproj \
+            -scheme Cider \
+            -destination "generic/platform=iOS" \
+            -clonedSourcePackagesDirPath SourcePackages \
+            -skipMacroValidation -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee -a xcodebuild.log | grep -E "error:|\*\* BUILD"
 
       - name: Report build errors as annotations
         if: failure()

@@ -27,16 +27,16 @@ more than one. Each phase ends with a green CI run and a push to the `cider` bra
 - [x] Split view on iPad (code and preview side by side, live preview after autosave)
 - [x] Tap an error location in the console to jump to the line
 
-## Phase 3 — On-device AI
-- [ ] `LLMProvider` protocol, with MLX, Foundation Models, remote and mock
+## Phase 3 — On-device AI ✅
+- [x] `LLMProvider` protocol, with MLX, Foundation Models, remote and mock
       implementations
-- [ ] Model manager: catalogue with license info, download with progress and resume,
+- [x] Model manager: catalogue with license info, download with progress and resume,
       delete, memory check
-- [ ] Chat panel with streaming output
-- [ ] SEARCH/REPLACE edit parser with tests, diff review, apply and undo
-- [ ] Context builder (outline, open file, errors, token budget)
-- [ ] "Fix" chip on runtime errors (auto-fix loop)
-- [ ] Increased-memory-limit entitlement; device-only guards
+- [x] Chat panel with streaming output
+- [x] SEARCH/REPLACE edit parser with tests, diff review, apply and undo
+- [x] Context builder (outline, open file, errors, token budget)
+- [x] "Fix" chip on runtime errors (auto-fix loop)
+- [x] Increased-memory-limit entitlement; device-only guards
 
 ## Phase 4 — Git
 - [ ] Bundle isomorphic-git; headless Git WebView

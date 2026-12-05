@@ -10,6 +10,8 @@ struct ProjectWorkspaceView: View {
 
     @StateObject private var workspace: ProjectWorkspace
     @StateObject private var session = RunSession()
+    @StateObject private var assistant = AssistantViewModel()
+    @State private var showingAssistant = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage("editorFontSize") private var fontSize = 14.0
     @State private var mode: Mode = .code
@@ -39,6 +41,13 @@ struct ProjectWorkspaceView: View {
         .navigationTitle(workspace.project.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
+        .inspector(isPresented: $showingAssistant) {
+            NavigationStack {
+                AssistantView(assistant: assistant, workspace: workspace, session: session)
+            }
+            .inspectorColumnWidth(min: 320, ideal: 380, max: 520)
+            .presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $showingFiles) {
             NavigationStack {
                 FileBrowserView(workspace: workspace) { _ in showingFiles = false }
@@ -81,10 +90,10 @@ struct ProjectWorkspaceView: View {
             HStack(spacing: 0) {
                 editor
                 Divider()
-                RunPane(projectRoot: workspace.project.url, session: session, onSelectLocation: jump)
+                RunPane(projectRoot: workspace.project.url, session: session, onSelectLocation: jump, onFix: fixWithAI)
             }
         case .run:
-            RunPane(projectRoot: workspace.project.url, session: session, onSelectLocation: jump)
+            RunPane(projectRoot: workspace.project.url, session: session, onSelectLocation: jump, onFix: fixWithAI)
         }
     }
 
@@ -127,6 +136,7 @@ struct ProjectWorkspaceView: View {
                     Label("More", systemImage: "ellipsis.circle")
                 }
             }
+            Button { showingAssistant.toggle() } label: { Label("Assistant", systemImage: "sparkles") }
             Button { run() } label: { Label("Run", systemImage: "play.fill") }
         }
     }
@@ -145,6 +155,11 @@ struct ProjectWorkspaceView: View {
         }
     }
 
+    private func fixWithAI() {
+        showingAssistant = true
+        assistant.send(ContextBuilder.fixRequest(for: session.errors), workspace: workspace, errors: session.errors)
+    }
+
     /// Opens "file:line:column" from the console in the editor.
     private func jump(to location: String) {
         let parts = location.split(separator: ":")
@@ -159,13 +174,14 @@ struct RunPane: View {
     let projectRoot: URL
     @ObservedObject var session: RunSession
     var onSelectLocation: (String) -> Void = { _ in }
+    var onFix: (() -> Void)?
     @State private var consoleExpanded = true
 
     var body: some View {
         VStack(spacing: 0) {
             RunnerWebView(projectRoot: projectRoot, session: session)
             Divider()
-            ConsoleView(session: session, expanded: $consoleExpanded, onSelectLocation: onSelectLocation)
+            ConsoleView(session: session, expanded: $consoleExpanded, onSelectLocation: onSelectLocation, onFix: onFix)
                 .frame(height: consoleExpanded ? 200 : 44)
         }
     }

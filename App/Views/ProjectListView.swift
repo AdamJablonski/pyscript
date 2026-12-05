@@ -5,6 +5,7 @@ struct ProjectListView: View {
     @State private var showingNew = false
     @State private var newName = ""
     @State private var errorMessage: String?
+    @State private var showingSettings = false
 
     var body: some View {
         NavigationStack {
@@ -37,11 +38,15 @@ struct ProjectListView: View {
                 ProjectWorkspaceView(project: project)
             }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showingSettings = true } label: { Label("Settings", systemImage: "gearshape") }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button { showingNew = true } label: { Label("New project", systemImage: "plus") }
                 }
             }
             .refreshable { store.reload() }
+            .sheet(isPresented: $showingSettings) { SettingsView() }
             .alert("New project", isPresented: $showingNew) {
                 TextField("Name", text: $newName)
                     .textInputAutocapitalization(.never)

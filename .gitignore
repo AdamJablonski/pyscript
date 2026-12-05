@@ -8,3 +8,4 @@ node_modules/
 *.ipa
 *.dSYM.zip
 App/Info.plist
+App/Cider.entitlements

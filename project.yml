@@ -10,6 +10,13 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
+packages:
+  MLXSwiftLM:
+    url: https://github.com/ml-explore/mlx-swift-lm
+    minorVersion: 3.33.0
+  SwiftTransformers:
+    url: https://github.com/huggingface/swift-transformers
+    minorVersion: 1.4.0
 targets:
   Cider:
     type: application
@@ -22,6 +29,19 @@ targets:
       - path: WebRuntime
         type: folder
         buildPhase: resources
+      - path: THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+    dependencies:
+      - package: MLXSwiftLM
+        product: MLXLLM
+      - package: MLXSwiftLM
+        product: MLXLMCommon
+      - package: SwiftTransformers
+        product: Tokenizers
+    entitlements:
+      path: App/Cider.entitlements
+      properties:
+        com.apple.developer.kernel.increased-memory-limit: true
     info:
       path: App/Info.plist
       properties:

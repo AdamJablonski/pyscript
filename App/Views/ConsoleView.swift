@@ -4,6 +4,7 @@ struct ConsoleView: View {
     @ObservedObject var session: RunSession
     @Binding var expanded: Bool
     var onSelectLocation: (String) -> Void = { _ in }
+    var onFix: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,6 +24,12 @@ struct ConsoleView: View {
                         .accessibilityLabel("\(session.errors.count) errors")
                 }
                 Spacer()
+                if let onFix, !session.errors.isEmpty {
+                    Button(action: onFix) { Label("Fix", systemImage: "sparkles") }
+                        .font(.subheadline.weight(.semibold))
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                }
                 Button("Clear") { session.clear() }
                     .font(.subheadline)
                     .disabled(session.entries.isEmpty)
