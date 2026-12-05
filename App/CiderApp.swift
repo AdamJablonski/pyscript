@@ -16,6 +16,7 @@ struct CiderApp: App {
                 .onOpenURL { router.handle(url: $0, store: store) }
                 .onReceive(NotificationCenter.default.publisher(for: .ciderQuickAction)) { _ in openPendingQuickAction() }
                 .onAppear { openPendingQuickAction() }
+                .onReceive(store.$projects) { SpotlightIndexer.update($0) }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
                     MLXProvider.releaseMemory()
                 }

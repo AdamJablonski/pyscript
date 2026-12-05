@@ -55,7 +55,7 @@ more than one. Each phase ends with a green CI run and a push to the `cider` bra
 
 ## Phase 6 — Apple Shortcuts (App Intents)
 - [x] `ProjectEntity` (`AppEntity` + `EntityStringQuery`)
-- [ ] `IndexedEntity` for Spotlight (later)
+- [x] `IndexedEntity` for Spotlight (done in phase 7)
 - [x] Headless runner: run a project or a code snippet in an off-screen WKWebView
       (JS) or Pyodide (Python), with a timeout, and return the result
 - [x] `cider.shortcut.input` / `cider.shortcut.output(value)` API for apps that run
@@ -81,5 +81,5 @@ more than one. Each phase ends with a green CI run and a push to the `cider` bra
 ## Phase 7 — Release
 - [x] App icon, README, TestFlight workflow (signing through repository secrets)
 - [ ] Control Center controls and widgets (widget extension + App Group)
-- [ ] Spotlight indexing (`IndexedEntity`)
+- [x] Spotlight indexing (`IndexedEntity`, iOS 18+); results open through `OpenIntent`
 - [ ] On-device testing of MLX models on iPhone 15 Pro / 16

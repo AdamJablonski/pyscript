@@ -123,8 +123,8 @@ examples) under these conditions:
 ### Apple Shortcuts (phase 6)
 Cider is fully scriptable from Shortcuts through the **App Intents** framework.
 
-- `ProjectEntity` makes projects selectable in Shortcuts parameters (Spotlight
-  indexing is a later addition).
+- `ProjectEntity` makes projects selectable in Shortcuts parameters and, on iOS 18+,
+  searchable in Spotlight (`IndexedEntity`; results open through `OpenIntent`).
 - `HeadlessRunner` runs JS in an off-screen `WKWebView` and Python through Pyodide in
   the same web view, without showing UI.
   - Input goes in as `cider.shortcut.input`, and the result comes back from

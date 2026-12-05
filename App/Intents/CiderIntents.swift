@@ -1,4 +1,5 @@
 import AppIntents
+import CoreSpotlight
 import Foundation
 
 // MARK: - Entities
@@ -31,6 +32,23 @@ struct ProjectQuery: EntityStringQuery {
 
     func suggestedEntities() async throws -> [ProjectEntity] {
         await all()
+    }
+}
+
+@available(iOS 18.0, *)
+extension ProjectEntity: IndexedEntity {}
+
+/// Keeps projects searchable in Spotlight (iOS 18+). Tapping a result runs `OpenProjectIntent`.
+enum SpotlightIndexer {
+    @MainActor
+    static func update(_ projects: [Project]) {
+        guard #available(iOS 18.0, *) else { return }
+        let entities = projects.map { ProjectEntity(id: $0.name) }
+        Task {
+            let index = CSSearchableIndex.default()
+            try? await index.deleteAllSearchableItems()
+            try? await index.indexAppEntities(entities)
+        }
     }
 }
 
@@ -128,21 +146,21 @@ struct RunPythonIntent: AppIntent {
 
 // MARK: - Projects
 
-struct OpenProjectIntent: AppIntent {
+struct OpenProjectIntent: OpenIntent {
     static var title: LocalizedStringResource = "Open Cider Project"
     static var description = IntentDescription("Opens a project in Cider, and can run it right away.")
     static var openAppWhenRun = true
 
-    @Parameter(title: "Project") var project: ProjectEntity
+    @Parameter(title: "Project") var target: ProjectEntity
     @Parameter(title: "Run", default: true) var run: Bool
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Open \(\.$project)") { \.$run }
+        Summary("Open \(\.$target)") { \.$run }
     }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        AppRouter.shared.open(try lookupProject(project), run: run)
+        AppRouter.shared.open(try lookupProject(target), run: run)
         return .result()
     }
 }
@@ -301,8 +319,8 @@ struct GitCommitAndPushIntent: AppIntent {
 struct CiderShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: OpenProjectIntent(), phrases: [
-            "Run \(\.$project) in \(.applicationName)",
-            "Open \(\.$project) in \(.applicationName)",
+            "Run \(\.$target) in \(.applicationName)",
+            "Open \(\.$target) in \(.applicationName)",
         ], shortTitle: "Run Project", systemImageName: "play.fill")
         AppShortcut(intent: RunProjectIntent(), phrases: [
             "Get output of \(\.$project) from \(.applicationName)",
