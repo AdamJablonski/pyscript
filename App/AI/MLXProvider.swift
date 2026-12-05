@@ -83,7 +83,9 @@ actor MLXEngine {
             generateParameters: GenerateParameters(maxTokens: options.maxTokens,
                                                    maxKVSize: 16_384,
                                                    temperature: options.temperature,
-                                                   topP: 0.95))
+                                                   topP: 0.95),
+            // Qwen3 and similar: answer directly instead of emitting long <think> blocks.
+            additionalContext: ["enable_thinking": false])
         for try await chunk in session.streamResponse(to: history) {
             try Task.checkCancellation()
             onChunk(chunk)

@@ -11,9 +11,13 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
 packages:
+  # Pinned: mlx-swift >= 0.31.5 needs Swift tools 6.3 (Xcode 26.4+). Move up when CI has Xcode 26.4.
   MLXSwiftLM:
     url: https://github.com/ml-explore/mlx-swift-lm
-    minorVersion: 3.33.0
+    exactVersion: 3.31.4
+  MLXSwift:
+    url: https://github.com/ml-explore/mlx-swift
+    exactVersion: 0.31.4
   SwiftTransformers:
     url: https://github.com/huggingface/swift-transformers
     minorVersion: 1.4.0
