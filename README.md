@@ -19,7 +19,7 @@ the Shortcuts app.
 - **Python**: Pyodide (CPython 3.14 for WebAssembly) is downloaded once on first use
   (Settings → Python) and then works offline.
 - **AI assistant**: on-device models through MLX (Qwen3-4B by default, or Phi-4-mini,
-  Qwen3-1.7B, Qwen2.5-Coder-1.5B), Apple Intelligence on iOS 26, or your own
+  Qwen3-1.7B, Qwen2.5-Coder-3B or -1.5B), Apple Intelligence on iOS 26, or your own
   OpenAI-compatible or Anthropic API key. It proposes edits as diffs that you
   apply or undo, and a "Fix" button sends runtime errors back to it.
 - **Git**: clone, commit, push, pull, branches and diffs with a personal access token

@@ -81,6 +81,8 @@ examples) under these conditions:
   and never bundled. The model picker shows each model's license:
   - Qwen3-4B (Apache-2.0, the default)
   - Phi-4-mini (MIT)
+  - Qwen3-1.7B (Apache-2.0)
+  - Qwen2.5-Coder-3B (Qwen Research license: personal use only, not commercial)
   - Qwen2.5-Coder-1.5B (Apache-2.0, for older phones)
 - The app requests the `com.apple.developer.kernel.increased-memory-limit` entitlement.
 - Edit protocol: the model replies with `SEARCH/REPLACE` blocks per file. Cider parses
