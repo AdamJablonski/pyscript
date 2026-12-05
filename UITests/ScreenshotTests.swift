@@ -49,6 +49,21 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: Screens
 
+    /// Diagnostics: what the app shows right after opening a project.
+    func test00OpenProjectTimeline() {
+        _ = app.staticTexts["To-do"].waitForExistence(timeout: 10)
+        app.staticTexts["To-do"].firstMatch.tap()
+        usleep(300_000)
+        shot("90-debug-0.3s")
+        sleep(1)
+        shot("91-debug-1.3s")
+        sleep(3)
+        shot("92-debug-4.3s")
+        print("DEBUG-TREE-START")
+        print(app.debugDescription.split(separator: "\n").prefix(80).joined(separator: "\n"))
+        print("DEBUG-TREE-END")
+    }
+
     func test01ProjectsAndTemplates() {
         _ = app.staticTexts["To-do"].waitForExistence(timeout: 10)
         shot("01-projects")
