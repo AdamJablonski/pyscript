@@ -132,7 +132,7 @@ jobs:
       - name: Report screenshot test problems
         if: always() && steps.shots.outcome == 'failure'
         run: |
-          grep -E -A3 "error:|failed|Missing:" ui.log | grep -v "^--$" | sort -u | head -30 | while IFS= read -r line; do
+          grep -E "error: -\[|Missing:|did not" ui.log | sort -u | head -30 | while IFS= read -r line; do
             echo "::warning::UI test: ${line}"
           done || true
 

@@ -32,8 +32,13 @@ final class ScreenshotTests: XCTestCase {
     }
 
     private func openProject(_ name: String) {
-        tap(app.buttons["project.\(name)"].firstMatch)
-        _ = app.buttons["run-button"].waitForExistence(timeout: 10)
+        // List rows are matched by their visible name; the identifier is not always exposed on the cell.
+        let byID = app.buttons["project.\(name)"].firstMatch
+        let row = byID.waitForExistence(timeout: 3) ? byID : app.staticTexts[name].firstMatch
+        tap(row)
+        if !app.buttons["run-button"].waitForExistence(timeout: 10) {
+            XCTFail("Workspace for \(name) did not open")
+        }
     }
 
     /// Waits for text to appear anywhere in the running app's web view.
@@ -45,7 +50,7 @@ final class ScreenshotTests: XCTestCase {
     // MARK: Screens
 
     func test01ProjectsAndTemplates() {
-        _ = app.buttons["project.To-do"].waitForExistence(timeout: 10)
+        _ = app.staticTexts["To-do"].waitForExistence(timeout: 10)
         shot("01-projects")
         tap(app.buttons["Add"].firstMatch)
         tap(app.buttons["New project"].firstMatch)
