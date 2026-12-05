@@ -1,7 +1,7 @@
 // Cider code editor: CodeMirror 6 configured for touch, bridged to Swift.
 //
-// Swift → JS: window.ciderEditor.{setDoc, replaceDoc, setFontSize, command, insert, focus, blur}
-// JS → Swift: webkit.messageHandlers.editor.postMessage({type: "ready" | "change", ...})
+// Swift → JS: window.ciderEditor.{setDoc, replaceDoc, setFontSize, setProjectFiles, format, command, insert, focus, blur}
+// JS → Swift: webkit.messageHandlers.editor.postMessage({type: "ready" | "change" | "formatError", ...})
 
 import { basicSetup } from "codemirror";
 import { EditorState, Compartment, Annotation } from "@codemirror/state";
@@ -16,6 +16,7 @@ import { python } from "@codemirror/lang-python";
 import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
 import { oneDark } from "@codemirror/theme-one-dark";
+import { ciderCompletions, fileCompletions, setProjectFiles, pythonSnippets, htmlSnippets, snippetSource, keysFor, insertKey } from "./assist.js";
 
 const post = (msg) => {
   try {
@@ -84,6 +85,16 @@ const flushChange = () => {
 
 let currentFontSize = 14;
 let currentReadOnly = false;
+let currentFileName = "";
+
+/** Completion sources for a file, on top of the language's own (keywords, local names, HTML tags). */
+function completionsFor(fileName) {
+  const sources = [{ autocomplete: ciderCompletions }, { autocomplete: fileCompletions }];
+  const ext = fileName.split(".").pop().toLowerCase();
+  if (ext === "py") sources.push({ autocomplete: snippetSource(pythonSnippets) });
+  if (ext === "html" || ext === "htm") sources.push({ autocomplete: snippetSource(htmlSnippets) });
+  return EditorState.languageData.of(() => sources);
+}
 
 const buildState = (doc, fileName) =>
   EditorState.create({
@@ -95,6 +106,7 @@ const buildState = (doc, fileName) =>
       EditorView.lineWrapping,
       EditorState.tabSize.of(2),
       language.of(languageFor(fileName)),
+      completionsFor(fileName),
       theme.of(themeFor(darkQuery.matches)),
       fontSize.of(fontTheme(currentFontSize)),
       readOnly.of(EditorState.readOnly.of(currentReadOnly)),
@@ -138,25 +150,7 @@ const insertText = (text) => () => {
   });
 };
 
-const KEYS = [
-  { label: "⇥", title: "Indent", action: run(indentMore) },
-  { label: "⇤", title: "Outdent", action: run(indentLess) },
-  { label: "←", title: "Left", action: run(cursorCharLeft) },
-  { label: "→", title: "Right", action: run(cursorCharRight) },
-  { label: "↑", title: "Up", action: run(cursorLineUp) },
-  { label: "↓", title: "Down", action: run(cursorLineDown) },
-  ...["{", "}", "(", ")", "[", "]", "<", ">", "=", ";", ":", '"', "'", "`", "/", "\\", "|", "&", "!", "$", "#", "_", "-", "+", "*"].map(
-    (c) => ({ label: c, title: c, action: insertText(c) }),
-  ),
-  { label: "//", title: "Toggle comment", action: run(toggleComment) },
-  { label: "↶", title: "Undo", action: run(undo) },
-  { label: "↷", title: "Redo", action: run(redo) },
-  { label: "⌕", title: "Find", action: run(openSearchPanel) },
-  { label: "⌄", title: "Hide keyboard", action: () => view.contentDOM.blur() },
-];
-
-const bar = document.getElementById("keybar");
-for (const key of KEYS) {
+const keyButton = (key) => {
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = key.label;
@@ -170,8 +164,34 @@ for (const key of KEYS) {
     key.action();
     view.focus();
   });
-  bar.appendChild(button);
+  return button;
+};
+
+/** The key row: navigation, keys for the file's language (pairs wrap the selection), then tools. */
+function keysForFile(fileName) {
+  return [
+    { label: "⇥", title: "Indent", action: run(indentMore) },
+    { label: "⇤", title: "Outdent", action: run(indentLess) },
+    { label: "←", title: "Left", action: run(cursorCharLeft) },
+    { label: "→", title: "Right", action: run(cursorCharRight) },
+    { label: "↑", title: "Up", action: run(cursorLineUp) },
+    { label: "↓", title: "Down", action: run(cursorLineDown) },
+    ...keysFor(fileName).map((k) => ({ label: k, title: k, action: () => insertKey(view, k) })),
+    { label: "//", title: "Toggle comment", action: run(toggleComment) },
+    { label: "✦", title: "Format", action: () => window.ciderEditor.format() },
+    { label: "↶", title: "Undo", action: run(undo) },
+    { label: "↷", title: "Redo", action: run(redo) },
+    { label: "⌕", title: "Find", action: run(openSearchPanel) },
+    { label: "⌄", title: "Hide keyboard", action: () => view.contentDOM.blur() },
+  ];
 }
+
+const bar = document.getElementById("keybar");
+const buildBar = (fileName) => {
+  bar.replaceChildren(...keysForFile(fileName).map(keyButton));
+  bar.scrollLeft = 0;
+};
+buildBar("");
 
 const vv = window.visualViewport;
 const placeBar = () => {
@@ -193,10 +213,46 @@ view.contentDOM.addEventListener("blur", () => setTimeout(placeBar, 50));
 
 // ---------- API for Swift ----------
 
+/** Replaces only the changed middle part so the cursor and undo stay sensible. */
+function replaceRange(current, text, host) {
+  let start = 0;
+  while (start < current.length && start < text.length && current[start] === text[start]) start++;
+  let endA = current.length;
+  let endB = text.length;
+  while (endA > start && endB > start && current[endA - 1] === text[endB - 1]) {
+    endA--;
+    endB--;
+  }
+  view.dispatch({
+    changes: { from: start, to: endA, insert: text.slice(start, endB) },
+    annotations: host ? fromHost.of(true) : [],
+    scrollIntoView: true,
+    userEvent: host ? undefined : "input.format",
+  });
+}
+
+let formatterPromise = null;
+/** Loads format.js (Prettier) on first use. */
+function loadFormatter() {
+  if (window.ciderFormat) return Promise.resolve(window.ciderFormat);
+  formatterPromise ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "format.js";
+    script.onload = () => (window.ciderFormat ? resolve(window.ciderFormat) : reject(new Error("Formatter didn't load.")));
+    script.onerror = () => {
+      formatterPromise = null;
+      reject(new Error("Formatter didn't load."));
+    };
+    document.head.appendChild(script);
+  });
+  return formatterPromise;
+}
+
 const commands = {
   undo,
   redo,
   find: openSearchPanel,
+  format: () => window.ciderEditor.format(),
   indent: indentMore,
   outdent: indentLess,
   comment: toggleComment,
@@ -207,27 +263,36 @@ window.ciderEditor = {
   setDoc(text, fileName) {
     clearTimeout(changeTimer);
     changeTimer = null;
-    view.setState(buildState(text, fileName));
+    currentFileName = fileName || "";
+    view.setState(buildState(text, currentFileName));
     view.scrollDOM.scrollTop = 0;
+    buildBar(currentFileName);
+  },
+  /** Project file paths, offered as completions inside strings. */
+  setProjectFiles(files) {
+    setProjectFiles(files);
+  },
+  /** Formats the document (Prettier; Python is tidied). Resolves to true if it changed. */
+  async format() {
+    try {
+      const before = view.state.doc.toString();
+      const formatter = await loadFormatter();
+      const after = await formatter(before, currentFileName);
+      if (view.state.doc.toString() !== before) return false; // edited meanwhile
+      if (after === before) return false;
+      replaceRange(before, after, false);
+      return true;
+    } catch (error) {
+      const message = String((error && error.message) || error).split("\n")[0];
+      post({ type: "formatError", message });
+      return false;
+    }
   },
   /** Replaces the text of the current document (e.g. an applied AI edit), undoable. */
   replaceDoc(text) {
     const current = view.state.doc.toString();
     if (current === text) return;
-    // Only replace the changed middle part so the cursor and undo stay sensible.
-    let start = 0;
-    while (start < current.length && start < text.length && current[start] === text[start]) start++;
-    let endA = current.length;
-    let endB = text.length;
-    while (endA > start && endB > start && current[endA - 1] === text[endB - 1]) {
-      endA--;
-      endB--;
-    }
-    view.dispatch({
-      changes: { from: start, to: endA, insert: text.slice(start, endB) },
-      annotations: fromHost.of(true),
-      scrollIntoView: true,
-    });
+    replaceRange(current, text, true);
   },
   getDoc() {
     return view.state.doc.toString();

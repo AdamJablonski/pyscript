@@ -22,6 +22,8 @@ final class ProjectWorkspace: ObservableObject {
     @Published private(set) var saveRevision = 0
     /// A line the editor should jump to (set when an error location is tapped).
     @Published var jumpRequest: JumpRequest?
+    /// Set to ask the editor to format the open file (Prettier; Python is tidied).
+    @Published var formatRequest: UUID?
     @Published var lastError: String?
 
     struct JumpRequest: Equatable {

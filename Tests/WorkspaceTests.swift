@@ -83,5 +83,17 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertNotNil(CodeEditorView.editorURL)
         let js = CodeEditorView.editorURL?.deletingLastPathComponent().appendingPathComponent("editor.js")
         XCTAssertTrue(FileManager.default.fileExists(atPath: js?.path ?? ""))
+        // Prettier is a separate bundle, loaded on first "Format".
+        let format = CodeEditorView.editorURL?.deletingLastPathComponent().appendingPathComponent("format.js")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: format?.path ?? ""))
+    }
+
+    func testFormattableFiles() {
+        for name in ["app.js", "index.html", "style.css", "data.json", "README.md", "main.py", "x.tsx"] {
+            XCTAssertTrue(CodeEditorView.canFormat(name), name)
+        }
+        for name in ["notes.txt", "data.csv", "Makefile", "logo.png"] {
+            XCTAssertFalse(CodeEditorView.canFormat(name), name)
+        }
     }
 }

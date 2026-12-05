@@ -120,7 +120,10 @@ struct ProjectWorkspaceView: View {
                        fileName: workspace.openFile,
                        documentVersion: workspace.documentVersion,
                        jumpRequest: workspace.jumpRequest,
-                       fontSize: fontSize)
+                       fontSize: fontSize,
+                       projectFiles: workspace.files,
+                       formatRequest: workspace.formatRequest,
+                       onFormatError: { workspace.lastError = "Couldn't format: \($0)" })
             .overlay {
                 if workspace.openFile == nil {
                     ContentUnavailableView("No file open", systemImage: "doc.text",
@@ -155,6 +158,8 @@ struct ProjectWorkspaceView: View {
                         Label("Export", systemImage: "square.and.arrow.up")
                     }
                     Divider()
+                    Button { workspace.formatRequest = UUID() } label: { Label("Format document", systemImage: "text.alignleft") }
+                        .disabled(workspace.openFile.map(CodeEditorView.canFormat) != true)
                     Button { fontSize = min(fontSize + 1, 28) } label: { Label("Larger text", systemImage: "textformat.size.larger") }
                     Button { fontSize = max(fontSize - 1, 9) } label: { Label("Smaller text", systemImage: "textformat.size.smaller") }
                     Button { workspace.save() } label: { Label("Save now", systemImage: "square.and.arrow.down") }

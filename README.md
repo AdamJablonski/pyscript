@@ -12,8 +12,10 @@ the Shortcuts app.
 
 ## What's in it
 
-- **Editor**: CodeMirror 6 with syntax highlighting, search and an extra key row for the
-  iOS keyboard; file tree; autosave; Code / Split / Run layouts.
+- **Editor**: CodeMirror 6 with syntax highlighting, search, completions for the
+  `cider.*` API and project file names, Python and HTML snippets, Prettier formatting,
+  and a key row for the iOS keyboard that fits the file's language; file tree;
+  autosave; Code / Split / Run layouts.
 - **Runner**: projects run in a WKWebView from `cider://app/`, with a console and
   errors that jump to the line in the editor.
 - **Python**: Pyodide (CPython 3.14 for WebAssembly) is downloaded once on first use

@@ -12,6 +12,20 @@ struct CodeEditorView: UIViewRepresentable {
     var documentVersion: Int
     var jumpRequest: ProjectWorkspace.JumpRequest?
     var fontSize: Double = 14
+    /// Project file paths, offered as completions inside strings.
+    var projectFiles: [String] = []
+    /// A new value formats the open document.
+    var formatRequest: UUID?
+    var onFormatError: (String) -> Void = { _ in }
+
+    /// Files the editor can format (Prettier, or tidying for Python). Matches format.js.
+    nonisolated static let formattableExtensions: Set<String> = [
+        "js", "mjs", "cjs", "jsx", "ts", "tsx", "json", "webmanifest", "html", "htm", "svg", "xml",
+        "css", "scss", "less", "md", "markdown", "py",
+    ]
+    nonisolated static func canFormat(_ fileName: String) -> Bool {
+        formattableExtensions.contains((fileName as NSString).pathExtension.lowercased())
+    }
 
     static let editorURL = Bundle.main.url(forResource: "editor", withExtension: "html", subdirectory: "WebRuntime/editor")
 
@@ -36,8 +50,9 @@ struct CodeEditorView: UIViewRepresentable {
     func updateUIView(_ webView: WKWebView, context: Context) {
         let c = context.coordinator
         c.text = $text
+        c.onFormatError = onFormatError
         c.sync(text: text, fileName: fileName ?? "", documentVersion: documentVersion,
-               jump: jumpRequest, fontSize: fontSize)
+               jump: jumpRequest, fontSize: fontSize, projectFiles: projectFiles, format: formatRequest)
     }
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
@@ -47,6 +62,7 @@ struct CodeEditorView: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, WKScriptMessageHandler {
         var text: Binding<String>
+        var onFormatError: (String) -> Void = { _ in }
         weak var webView: WKWebView?
 
         private var isReady = false
@@ -54,18 +70,28 @@ struct CodeEditorView: UIViewRepresentable {
         private var editorText = ""
         private var lastJump: UUID?
         private var lastFontSize: Double?
+        private var lastProjectFiles: [String]?
+        /// The first format request seen is the one already handled (or none), not a new one.
+        private var lastFormat: UUID??
         private var pending: (text: String, fileName: String, version: Int,
-                              jump: ProjectWorkspace.JumpRequest?, fontSize: Double)?
+                              jump: ProjectWorkspace.JumpRequest?, fontSize: Double,
+                              projectFiles: [String], format: UUID?)?
 
         init(text: Binding<String>) {
             self.text = text
         }
 
         func sync(text: String, fileName: String, documentVersion: Int,
-                  jump: ProjectWorkspace.JumpRequest?, fontSize: Double) {
+                  jump: ProjectWorkspace.JumpRequest?, fontSize: Double,
+                  projectFiles: [String] = [], format: UUID? = nil) {
+            if lastFormat == nil { lastFormat = .some(format) }
             guard isReady else {
-                pending = (text, fileName, documentVersion, jump, fontSize)
+                pending = (text, fileName, documentVersion, jump, fontSize, projectFiles, format)
                 return
+            }
+            if lastProjectFiles != projectFiles {
+                lastProjectFiles = projectFiles
+                call("ciderEditor.setProjectFiles(files)", ["files": projectFiles])
             }
             if lastFontSize != fontSize {
                 lastFontSize = fontSize
@@ -82,6 +108,10 @@ struct CodeEditorView: UIViewRepresentable {
             if let jump, jump.id != lastJump {
                 lastJump = jump.id
                 call("ciderEditor.goToLine(line)", ["line": jump.line])
+            }
+            if let format, lastFormat != .some(format) {
+                lastFormat = .some(format)
+                call("ciderEditor.format()", [:])
             }
         }
 
@@ -101,7 +131,8 @@ struct CodeEditorView: UIViewRepresentable {
                 isReady = true
                 if let p = pending {
                     pending = nil
-                    sync(text: p.text, fileName: p.fileName, documentVersion: p.version, jump: p.jump, fontSize: p.fontSize)
+                    sync(text: p.text, fileName: p.fileName, documentVersion: p.version, jump: p.jump,
+                         fontSize: p.fontSize, projectFiles: p.projectFiles, format: p.format)
                 }
             case "change":
                 guard let newText = body["text"] as? String else { return }
@@ -109,6 +140,8 @@ struct CodeEditorView: UIViewRepresentable {
                 if text.wrappedValue != newText {
                     text.wrappedValue = newText
                 }
+            case "formatError":
+                onFormatError(body["message"] as? String ?? "Unknown error")
             default:
                 break
             }

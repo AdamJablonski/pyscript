@@ -5,7 +5,7 @@
   "license": "MIT",
   "description": "CodeMirror 6 bundle used by Cider's code editor",
   "scripts": {
-    "build": "esbuild src/editor.js --bundle --minify --format=iife --target=safari16 --outfile=../WebRuntime/editor/editor.js --legal-comments=external"
+    "build": "esbuild src/editor.js --bundle --minify --format=iife --target=safari16 --outfile=../WebRuntime/editor/editor.js --legal-comments=external && esbuild src/format.js --bundle --minify --format=iife --target=safari16 --outfile=../WebRuntime/editor/format.js --legal-comments=external"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",
@@ -22,7 +22,8 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/theme-one-dark": "6.1.3",
     "@codemirror/view": "6.44.2",
-    "codemirror": "6.0.2"
+    "codemirror": "6.0.2",
+    "prettier": "3.10.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
