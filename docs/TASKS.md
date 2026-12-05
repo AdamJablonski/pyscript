@@ -79,4 +79,7 @@ more than one. Each phase ends with a green CI run and a push to the `cider` bra
 - [x] Tests for entity queries and the headless runner
 
 ## Phase 7 — Release
-- [ ] App icon, polish, TestFlight workflow (signing through repository secrets)
+- [x] App icon, README, TestFlight workflow (signing through repository secrets)
+- [ ] Control Center controls and widgets (widget extension + App Group)
+- [ ] Spotlight indexing (`IndexedEntity`)
+- [ ] On-device testing of MLX models on iPhone 15 Pro / 16

@@ -1,7 +1,7 @@
 # Cider — design
 
 Cider lets you write ("vibecode") small apps on an iPhone or iPad, with no Xcode
-and no Mac. Each app is a project of HTML, CSS, JavaScript and later Python. Cider
+and no Mac. Each app is a project of HTML, CSS, JavaScript or Python. Cider
 runs the project inside itself. An on-device language model helps you write and fix
 the code, and Git keeps your projects in sync with GitHub.
 
@@ -74,8 +74,9 @@ examples) under these conditions:
   a Mac.
 
 ### AI (phase 3)
-- Engine: **MLX Swift** (MIT) through `MLXLLM` from mlx-swift-examples, on a physical
-  device only. The simulator gets a mock provider.
+- Engine: **MLX Swift** (MIT) through `MLXLLM` from mlx-swift-lm, on a physical
+  device only. mlx-swift-lm 3.31.4 / mlx-swift 0.31.4 are pinned exactly because newer
+  releases need Swift tools 6.3 (Xcode 26.4), which CI does not have yet. The simulator gets a mock provider.
 - Model weights are downloaded on first use from Hugging Face (`mlx-community/*-4bit`)
   and never bundled. The model picker shows each model's license:
   - Qwen3-4B (Apache-2.0, the default)
@@ -109,7 +110,9 @@ examples) under these conditions:
 
 ### Python (phase 5)
 - **Pyodide** (MPL-2.0), downloaded once on first use and cached in Application Support.
-  The `py-app` template loads it from `cider://runtime/pyodide/…`.
+  The scheme handler serves it same-origin at `cider://app/__cider/runtime/pyodide/…`,
+  downloading missing files from the jsDelivr CDN on first request; the bridge
+  auto-runs `<script type="text/python">`. PWA exports load it from the CDN.
 
 ### Export (phase 5)
 - Share a project as a .zip.
@@ -120,8 +123,8 @@ examples) under these conditions:
 ### Apple Shortcuts (phase 6)
 Cider is fully scriptable from Shortcuts through the **App Intents** framework.
 
-- `ProjectEntity` makes projects selectable in Shortcuts parameters and searchable in
-  Spotlight.
+- `ProjectEntity` makes projects selectable in Shortcuts parameters (Spotlight
+  indexing is a later addition).
 - `HeadlessRunner` runs JS in an off-screen `WKWebView` and Python through Pyodide in
   the same web view, without showing UI.
   - Input goes in as `cider.shortcut.input`, and the result comes back from
@@ -153,7 +156,7 @@ Cider is fully scriptable from Shortcuts through the **App Intents** framework.
 |---|---|---|
 | UI | SwiftUI, iOS 17+ | — |
 | Project generation | XcodeGen (`project.yml`); the `.xcodeproj` is not committed | MIT (build tool only) |
-| Editor | CodeMirror 6, bundled with esbuild into `WebRuntime/editor.js` | MIT |
+| Editor | CodeMirror 6, bundled with esbuild into `WebRuntime/editor/editor.js` | MIT |
 | Runner | WKWebView + `WKURLSchemeHandler` | — |
 | LLM | MLX Swift / MLXLLM | MIT (swift-transformers: Apache-2.0) |
 | Git | isomorphic-git | MIT |
