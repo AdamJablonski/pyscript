@@ -40,6 +40,7 @@ jobs:
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
+          echo "::notice::$(xcodebuild -version | tr '\n' ' ') / $(ls /Applications | grep Xcode | tr '\n' ' ')"
           # Xcode 26+ ships the Metal toolchain (needed to compile MLX shaders) as a separate component.
           xcodebuild -downloadComponent MetalToolchain || echo "Metal toolchain download skipped"
 
@@ -82,7 +83,7 @@ jobs:
             -skipMacroValidation -skipPackagePluginValidation \
             -resultBundlePath TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO \
-            | tee xcodebuild.log | grep -E "error:|warning: .*Cider|Test Case|Executed|\*\* (BUILD|TEST)"
+            2>&1 | tee xcodebuild.log | grep -E "error:|warning: .*Cider|Test Case|Executed|\*\* (BUILD|TEST)"
 
       - name: Build for device (compiles the MLX code path)
         run: |
@@ -94,12 +95,12 @@ jobs:
             -clonedSourcePackagesDirPath SourcePackages \
             -skipMacroValidation -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO \
-            | tee -a xcodebuild.log | grep -E "error:|\*\* BUILD"
+            2>&1 | tee -a xcodebuild.log | grep -E "error:|\*\* BUILD"
 
       - name: Report build errors as annotations
         if: failure()
         run: |
-          grep -E "(error|fatal error):|XCTAssert|failed \(" xcodebuild.log | sort -u | head -40 | while IFS= read -r line; do
+          grep -E "(error|fatal error):|XCTAssert|failed \(|Could not resolve|requires" xcodebuild.log | sort -u | head -40 | while IFS= read -r line; do
             echo "::error::${line//$'\n'/ }"
           done || true
 
