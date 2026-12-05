@@ -1,0 +1,32 @@
+:root {
+  color-scheme: light dark;
+  --accent: #c2410c;
+  font-family: -apple-system, system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+  background: Canvas;
+  color: CanvasText;
+}
+
+main {
+  max-width: 32rem;
+  margin: 2rem auto;
+  text-align: center;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.75rem 1.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: white;
+}
+
+button:active {
+  transform: scale(0.97);
+}

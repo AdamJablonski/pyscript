@@ -1,0 +1,88 @@
+import Foundation
+
+struct Project: Identifiable, Hashable {
+    let url: URL
+    var id: String { url.lastPathComponent }
+    var name: String { url.lastPathComponent }
+}
+
+struct ProjectTemplate: Identifiable, Hashable {
+    let id: String
+    let title: String
+
+    static let all: [ProjectTemplate] = [
+        ProjectTemplate(id: "html-app", title: "HTML / JavaScript app"),
+    ]
+}
+
+enum ProjectStoreError: LocalizedError, Equatable {
+    case invalidName
+    case alreadyExists(String)
+    case templateMissing(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidName: return "Use letters, numbers, spaces, '-', '_' or '.', and don't start with '.'."
+        case .alreadyExists(let n): return "A project named \"\(n)\" already exists."
+        case .templateMissing(let t): return "Template \"\(t)\" is missing from the app bundle."
+        }
+    }
+}
+
+/// Projects live in `Documents/Projects/<name>/` so they are visible in the Files app.
+@MainActor
+final class ProjectStore: ObservableObject {
+    @Published private(set) var projects: [Project] = []
+
+    let root: URL
+    let templatesRoot: URL?
+    private let fm = FileManager.default
+
+    init(root: URL? = nil, templatesRoot: URL? = Bundle.main.url(forResource: "Templates", withExtension: nil)) {
+        self.root = root ?? FileManager.default
+            .urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Projects", isDirectory: true)
+        self.templatesRoot = templatesRoot
+        try? fm.createDirectory(at: self.root, withIntermediateDirectories: true)
+        reload()
+    }
+
+    func reload() {
+        let urls = (try? fm.contentsOfDirectory(at: root,
+                                                includingPropertiesForKeys: [.isDirectoryKey],
+                                                options: [.skipsHiddenFiles])) ?? []
+        projects = urls
+            .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+            .map { Project(url: $0) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    static func isValidName(_ name: String) -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, trimmed.count <= 64, !trimmed.hasPrefix(".") else { return false }
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " -_."))
+        return trimmed.unicodeScalars.allSatisfy(allowed.contains)
+    }
+
+    @discardableResult
+    func create(name: String, template: ProjectTemplate = ProjectTemplate.all[0]) throws -> Project {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard Self.isValidName(trimmed) else { throw ProjectStoreError.invalidName }
+        let dest = root.appendingPathComponent(trimmed, isDirectory: true)
+        guard !fm.fileExists(atPath: dest.path) else { throw ProjectStoreError.alreadyExists(trimmed) }
+
+        if let source = templatesRoot?.appendingPathComponent(template.id, isDirectory: true),
+           fm.fileExists(atPath: source.path) {
+            try fm.copyItem(at: source, to: dest)
+        } else {
+            throw ProjectStoreError.templateMissing(template.id)
+        }
+        reload()
+        return Project(url: dest)
+    }
+
+    func delete(_ project: Project) throws {
+        try fm.removeItem(at: project.url)
+        reload()
+    }
+}

@@ -1,0 +1,78 @@
+# Cider — tasks
+
+The work is split into phases of about one interaction each; a large phase can take
+more than one. Each phase ends with a green CI run and a push to the `cider` branch.
+
+## Phase 1 — Foundation ✅
+- [x] Design doc and task list
+- [x] MIT LICENSE, THIRD_PARTY_NOTICES, README
+- [x] XcodeGen `project.yml` (app + unit tests), `.gitignore`
+- [x] `ProjectPaths`: sandboxed relative-path resolution
+- [x] `ProjectStore`: list, create from template, delete (Documents/Projects)
+- [x] `ProjectWorkspace`: file list, open, edit, save, new file
+- [x] Runner: `WKWebView` + `cider://` scheme handler + `MIME`
+- [x] `cider-bridge.js`: console, errors, unhandled rejections, `cider.haptic()`
+- [x] UI: project list, workspace (Code / Run), console panel
+- [x] `html-app` template
+- [x] Unit tests
+- [x] GitHub Actions: XcodeGen → build + test on the iOS simulator
+
+## Phase 2 — Editor
+- [ ] CodeMirror 6 bundle (HTML/CSS/JS/Python modes, search, bracket matching,
+      touch-friendly)
+- [ ] `CodeEditorView`: WebView host with a Swift ↔ JS bridge (load, change, save)
+- [ ] Extra key row above the keyboard (tab, brackets, quotes, undo/redo, arrows)
+- [ ] File tree: folders, rename, delete, move
+- [ ] Autosave with debounce; save before run
+- [ ] Split view on iPad (code and preview side by side)
+
+## Phase 3 — On-device AI
+- [ ] `LLMProvider` protocol, with MLX, Foundation Models, remote and mock
+      implementations
+- [ ] Model manager: catalogue with license info, download with progress and resume,
+      delete, memory check
+- [ ] Chat panel with streaming output
+- [ ] SEARCH/REPLACE edit parser with tests, diff review, apply and undo
+- [ ] Context builder (outline, open file, errors, token budget)
+- [ ] "Fix" chip on runtime errors (auto-fix loop)
+- [ ] Increased-memory-limit entitlement; device-only guards
+
+## Phase 4 — Git
+- [ ] Bundle isomorphic-git; headless Git WebView
+- [ ] `fs` bridge (promises API) scoped by `ProjectPaths`
+- [ ] `http` bridge via `URLSession`
+- [ ] Keychain token storage; clone, status, diff, commit, push, pull, branches
+- [ ] Git tab UI; AI-written commit messages
+
+## Phase 5 — Python, native APIs, export
+- [ ] Pyodide download and cache; `py-app` template
+- [ ] `window.cider` APIs: storage (key/value), files, share sheet, notifications,
+      location, clipboard
+- [ ] Export: zip share, PWA bundle (manifest + service worker)
+- [ ] Home Screen quick actions for recent projects
+
+## Phase 6 — Apple Shortcuts (App Intents)
+- [ ] `ProjectEntity` (`AppEntity` + `EntityQuery`, `IndexedEntity` for Spotlight)
+- [ ] Headless runner: run a project or a code snippet in an off-screen WKWebView
+      (JS) or Pyodide (Python), with a timeout, and return the result
+- [ ] `cider.shortcut.input` / `cider.shortcut.output(value)` API for apps that run
+      inside Shortcuts
+- [ ] Intents:
+  - Run Project (input → output)
+  - Run JavaScript
+  - Run Python
+  - Open Project
+  - Create Project
+  - Get Projects
+  - Read File
+  - Write File
+  - Ask Local Model (prompt → text)
+  - Git Pull, Git Commit and Push
+- [ ] `AppShortcutsProvider` with Siri phrases; parameter summaries
+- [ ] Mini-apps can call Shortcuts: `cider.runShortcut(name, input)` through
+      `shortcuts://x-callback-url`, with the result returned to the page
+- [ ] Control Center controls and widgets for pinned projects (iOS 18+)
+- [ ] Tests for entity queries and the headless runner
+
+## Phase 7 — Release
+- [ ] App icon, polish, TestFlight workflow (signing through repository secrets)
