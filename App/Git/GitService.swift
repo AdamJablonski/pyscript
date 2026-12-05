@@ -130,10 +130,12 @@ final class GitService: NSObject {
     }
 
     /// The token, and the only host it may be sent to when it came from "Sign in with GitHub".
-    static func withCredentials(_ args: [String: Any]) -> [String: Any] {
+    nonisolated static func withCredentials(_ args: [String: Any],
+                                            token: String = GitCredentials.token,
+                                            tokenHost: String? = GitCredentials.tokenHost) -> [String: Any] {
         var result = args
-        result["token"] = GitCredentials.token
-        if let host = GitCredentials.tokenHost { result["tokenHost"] = host }
+        result["token"] = token
+        if let tokenHost { result["tokenHost"] = tokenHost }
         return result
     }
 }

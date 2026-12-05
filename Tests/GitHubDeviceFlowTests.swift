@@ -131,24 +131,33 @@ final class GitHubDeviceFlowTests: XCTestCase {
         XCTAssertEqual(body, "a=x%3Ay&b=a%20b%26c")
     }
 
-    @MainActor
     func testGitHubTokenIsLimitedToGitHub() {
-        let savedToken = Keychain.get(GitCredentials.tokenAccount)
-        let savedHost = GitCredentials.tokenHost
-        defer {
-            Keychain.set(savedToken, for: GitCredentials.tokenAccount)
-            UserDefaults.standard.set(savedHost, forKey: GitCredentials.tokenHostKey)
-            UserDefaults.standard.removeObject(forKey: GitCredentials.githubLoginKey)
-        }
-        GitCredentials.setGitHubToken("gho_abc", login: "octocat")
-        var args = GitService.withCredentials(["force": false])
+        // The Keychain isn't available to unsigned test builds, so pass the token directly.
+        var args = GitService.withCredentials(["force": false], token: "gho_abc", tokenHost: "github.com")
         XCTAssertEqual(args["token"] as? String, "gho_abc")
         XCTAssertEqual(args["tokenHost"] as? String, "github.com")
-        GitCredentials.setManualToken("ghp_manual")
-        args = GitService.withCredentials([:])
+        XCTAssertEqual(args["force"] as? Bool, false)
+        args = GitService.withCredentials([:], token: "ghp_manual", tokenHost: nil)
         XCTAssertEqual(args["token"] as? String, "ghp_manual")
         XCTAssertNil(args["tokenHost"])
-        XCTAssertNil(UserDefaults.standard.string(forKey: GitCredentials.githubLoginKey))
+    }
+
+    func testSignInRecordsHostAndManualTokenClearsIt() {
+        let defaults = UserDefaults.standard
+        let savedHost = defaults.string(forKey: GitCredentials.tokenHostKey)
+        let savedLogin = defaults.string(forKey: GitCredentials.githubLoginKey)
+        let savedToken = Keychain.get(GitCredentials.tokenAccount)
+        defer {
+            Keychain.set(savedToken, for: GitCredentials.tokenAccount)
+            defaults.set(savedHost, forKey: GitCredentials.tokenHostKey)
+            defaults.set(savedLogin, forKey: GitCredentials.githubLoginKey)
+        }
+        GitCredentials.setGitHubToken("gho_abc", login: "octocat")
+        XCTAssertEqual(GitCredentials.tokenHost, "github.com")
+        XCTAssertEqual(defaults.string(forKey: GitCredentials.githubLoginKey), "octocat")
+        GitCredentials.setManualToken("ghp_manual")
+        XCTAssertNil(GitCredentials.tokenHost)
+        XCTAssertNil(defaults.string(forKey: GitCredentials.githubLoginKey))
     }
 }
 
