@@ -15,6 +15,7 @@ struct ProjectListView: View {
                     NavigationLink(value: project) {
                         Label(project.name, systemImage: icon(for: project))
                     }
+                    .accessibilityIdentifier("project.\(project.name)")
                     .contextMenu {
                         Button { router.open(project, run: true) } label: { Label("Run", systemImage: "play.fill") }
                         Button(role: .destructive) { delete(project) } label: { Label("Delete", systemImage: "trash") }

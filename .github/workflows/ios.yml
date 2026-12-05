@@ -30,7 +30,9 @@ jobs:
 
   build-and-test:
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 120
+    permissions:
+      contents: write   # publishes screenshots to the cider-screenshots branch
     steps:
       - uses: actions/checkout@v5
 
@@ -61,13 +63,16 @@ jobs:
         id: sim
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
+          import json, re, sys
           devices = json.load(sys.stdin)["devices"]
           runtimes = sorted((k for k in devices if "iOS" in k), reverse=True)
           for rt in runtimes:
-              for d in devices[rt]:
-                  if d["name"].startswith("iPhone"):
-                      print(d["udid"]); sys.exit(0)
+              phones = [d for d in devices[rt] if d["name"].startswith("iPhone")]
+              if phones:
+                  # A 6.1" Pro model, like the phones Cider targets, for representative screenshots.
+                  pro = [d for d in phones if re.fullmatch(r"iPhone \d+ Pro", d["name"])]
+                  pick = (pro or phones)[0]
+                  print(pick["udid"]); print(pick["name"], file=sys.stderr); sys.exit(0)
           sys.exit("no iPhone simulator found")
           ')
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
@@ -75,15 +80,42 @@ jobs:
       - name: Build and test
         run: |
           set -o pipefail
-          xcodebuild test \
-            -project Cider.xcodeproj \
-            -scheme Cider \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -clonedSourcePackagesDirPath SourcePackages \
-            -skipMacroValidation -skipPackagePluginValidation \
+          COMMON=(-project Cider.xcodeproj -scheme Cider -destination "id=${{ steps.sim.outputs.udid }}"
+                  -clonedSourcePackagesDirPath SourcePackages -skipMacroValidation -skipPackagePluginValidation
+                  -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO)
+          xcodebuild build-for-testing "${COMMON[@]}" \
+            2>&1 | tee xcodebuild.log | grep -E "error:|warning: .*Cider|\*\* (BUILD|TEST)"
+          xcodebuild test-without-building "${COMMON[@]}" -skip-testing:CiderUITests \
             -resultBundlePath TestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            2>&1 | tee xcodebuild.log | grep -E "error:|warning: .*Cider|Test Case|Executed|\*\* (BUILD|TEST)"
+            2>&1 | tee -a xcodebuild.log | grep -E "error:|Test Case.*failed|Executed|\*\* TEST"
+
+      - name: Screenshots (UI tests)
+        id: shots
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project Cider.xcodeproj -scheme Cider \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath DerivedData \
+            -only-testing:CiderUITests -resultBundlePath Screenshots.xcresult CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee ui.log | grep -E "error:|Test Case|Executed|\*\* TEST" || STATUS=$?
+          mkdir -p attachments shots
+          xcrun xcresulttool export attachments --path Screenshots.xcresult --output-path attachments
+          python3 scripts/collect-screenshots.py attachments shots "${GITHUB_SHA::7}"
+          ls shots
+          exit ${STATUS:-0}
+
+      - name: Publish screenshots to the cider-screenshots branch
+        if: always() && github.event_name != 'pull_request' && hashFiles('shots/README.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd shots
+          git init -q -b cider-screenshots
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Screenshots for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" cider-screenshots
+          echo "::notice::Screenshots: https://github.com/${GITHUB_REPOSITORY}/tree/cider-screenshots"
 
       - name: Build for device (compiles the MLX code path)
         run: |
@@ -96,6 +128,13 @@ jobs:
             -skipMacroValidation -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee -a xcodebuild.log | grep -E "error:|\*\* BUILD"
+
+      - name: Report screenshot test problems
+        if: always() && steps.shots.outcome == 'failure'
+        run: |
+          grep -E -A3 "error:|failed|Missing:" ui.log | grep -v "^--$" | sort -u | head -30 | while IFS= read -r line; do
+            echo "::warning::UI test: ${line}"
+          done || true
 
       - name: Report build errors as annotations
         if: failure()
@@ -111,5 +150,7 @@ jobs:
           name: test-results
           path: |
             TestResults.xcresult
+            Screenshots.xcresult
             xcodebuild.log
+            ui.log
           if-no-files-found: ignore

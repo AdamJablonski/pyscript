@@ -200,7 +200,7 @@ final class ModelManager: ObservableObject {
         case .remote:
             return remoteSettings.provider()
         case .mock:
-            return MockProvider()
+            return MockProvider(reply: UITestSupport.isActive ? UITestSupport.mockReply : nil)
         }
     }
 

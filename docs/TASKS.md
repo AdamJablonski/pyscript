@@ -83,3 +83,13 @@ more than one. Each phase ends with a green CI run and a push to the `cider` bra
 - [ ] Control Center controls and widgets (widget extension + App Group)
 - [x] Spotlight indexing (`IndexedEntity`, iOS 18+); results open through `OpenIntent`
 - [ ] On-device testing of MLX models on iPhone 15 Pro / 16
+
+## Phase 8 — Without a Mac
+- [x] Python packages: `requirements.txt` (PyPI or bundled `.whl`) via micropip,
+      `cider.pip()`, imports of project modules (`import helpers`), loading progress,
+      SHA-256 verification, offline download of numpy / pandas / matplotlib
+- [x] Templates: To-do list (PWA), Canvas game, Python data & charts, Shortcuts tool
+- [x] UI screenshot tests in CI (`UITests/`, `-uiTesting` demo mode), published to the
+      `cider-screenshots` branch
+- [ ] Editor: autocomplete for `cider.*` and Python, formatting, bracket helpers
+- [ ] GitHub sign-in with the device flow instead of a pasted token

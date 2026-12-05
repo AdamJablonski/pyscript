@@ -89,12 +89,26 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: dev.cider.tests
+  CiderUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Cider
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dev.cider.uitests
+        TEST_TARGET_NAME: Cider
 schemes:
   Cider:
     build:
       targets:
         Cider: all
         CiderTests: [test]
+        CiderUITests: [test]
     test:
       targets:
         - CiderTests
+        - CiderUITests

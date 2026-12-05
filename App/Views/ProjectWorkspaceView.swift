@@ -143,6 +143,7 @@ struct ProjectWorkspaceView: View {
                 } label: {
                     Label(fileTitle, systemImage: "sidebar.left")
                 }
+                .accessibilityIdentifier("files-button")
                 Menu {
                     Button { workspace.save(); showingGit = true } label: { Label("Git…", systemImage: "arrow.triangle.branch") }
                     Menu {
@@ -159,9 +160,12 @@ struct ProjectWorkspaceView: View {
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }
+                .accessibilityIdentifier("more-button")
             }
             Button { showingAssistant.toggle() } label: { Label("Assistant", systemImage: "sparkles") }
+                .accessibilityIdentifier("assistant-button")
             Button { run() } label: { Label("Run", systemImage: "play.fill") }
+                .accessibilityIdentifier("run-button")
         }
     }
 

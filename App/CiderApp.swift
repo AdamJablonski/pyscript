@@ -7,6 +7,11 @@ struct CiderApp: App {
     @StateObject private var router = AppRouter.shared
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // Runs before the @StateObject store is created, so it loads the demo projects.
+        if UITestSupport.isActive { UITestSupport.prepare(store: ProjectStore()) }
+    }
+
     var body: some Scene {
         WindowGroup {
             ProjectListView()
