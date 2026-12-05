@@ -65,7 +65,6 @@ enum EditBlockParser {
         return blocks
     }
 
-    /// Accepts "app.js", "`app.js`", "**app.js**", "File: app.js", "```js app.js" → "app.js".
     /// Replaces SEARCH/REPLACE blocks with a one-line note; the diff is shown in the review sheet.
     static func summarizingEdits(_ text: String) -> String {
         let lines = text.components(separatedBy: "\n")
@@ -87,6 +86,7 @@ enum EditBlockParser {
         return out.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Accepts "app.js", "`app.js`", "**app.js**", "File: app.js", "```js app.js" → "app.js".
     static func cleanPath(_ line: String) -> String? {
         var s = line.trimmingCharacters(in: .whitespaces)
         if s.hasPrefix("```") {
