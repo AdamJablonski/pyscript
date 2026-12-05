@@ -152,7 +152,8 @@ struct OpenProjectIntent: OpenIntent {
     static var openAppWhenRun = true
 
     @Parameter(title: "Project") var target: ProjectEntity
-    @Parameter(title: "Run", default: true) var run: Bool
+    // Optional: an OpenIntent may have `target` as its only required parameter.
+    @Parameter(title: "Run", description: "Run the project after opening it (default: on).") var run: Bool?
 
     static var parameterSummary: some ParameterSummary {
         Summary("Open \(\.$target)") { \.$run }
@@ -160,7 +161,7 @@ struct OpenProjectIntent: OpenIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        AppRouter.shared.open(try lookupProject(target), run: run)
+        AppRouter.shared.open(try lookupProject(target), run: run ?? true)
         return .result()
     }
 }
