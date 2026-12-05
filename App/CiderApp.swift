@@ -9,7 +9,10 @@ struct CiderApp: App {
 
     init() {
         // Runs before the @StateObject store is created, so it loads the demo projects.
-        if UITestSupport.isActive { UITestSupport.prepare(store: ProjectStore()) }
+        if UITestSupport.isActive {
+            UITestSupport.prepare(store: ProjectStore())
+            UITestSupport.log("App.init")
+        }
     }
 
     var body: some Scene {
@@ -21,6 +24,7 @@ struct CiderApp: App {
                 .onOpenURL { router.handle(url: $0, store: store) }
                 .onReceive(NotificationCenter.default.publisher(for: .ciderQuickAction)) { _ in openPendingQuickAction() }
                 .onAppear { openPendingQuickAction() }
+                .overlay(alignment: .bottom) { if UITestSupport.isActive { TestEventOverlay().padding(.bottom, 20) } }
                 .onReceive(store.$projects) { SpotlightIndexer.update($0) }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
                     MLXProvider.releaseMemory()

@@ -78,8 +78,12 @@ struct ProjectWorkspaceView: View {
         .onChange(of: isWide) { _, wide in
             if !wide && mode == .split { mode = .code }
         }
-        .onDisappear { workspace.save() }
+        .onDisappear {
+            UITestSupport.log("workspace disappear \(workspace.project.name)")
+            workspace.save()
+        }
         .onAppear {
+            UITestSupport.log("workspace appear \(workspace.project.name)")
             router.noteRecent(workspace.project.name)
             if router.runOnOpen == workspace.project.name {
                 router.runOnOpen = nil

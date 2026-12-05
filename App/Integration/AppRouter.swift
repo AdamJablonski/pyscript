@@ -6,7 +6,9 @@ import UIKit
 final class AppRouter: ObservableObject {
     static let shared = AppRouter()
 
-    @Published var path: [Project] = []
+    @Published var path: [Project] = [] {
+        didSet { UITestSupport.log("path \(oldValue.map(\.name)) → \(path.map(\.name))") }
+    }
     /// When set, the workspace starts a run as soon as it opens.
     @Published var runOnOpen: String?
 

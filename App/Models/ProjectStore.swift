@@ -61,6 +61,7 @@ final class ProjectStore: ObservableObject {
     }
 
     func reload() {
+        UITestSupport.log("store.reload")
         let urls = (try? fm.contentsOfDirectory(at: root,
                                                 includingPropertiesForKeys: [.isDirectoryKey],
                                                 options: [.skipsHiddenFiles])) ?? []
