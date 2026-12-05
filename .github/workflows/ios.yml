@@ -69,6 +69,13 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             | tee xcodebuild.log | grep -E "error:|warning: .*Cider|Test Case|Executed|\*\* (BUILD|TEST)"
 
+      - name: Report build errors as annotations
+        if: failure()
+        run: |
+          grep -E "(error|fatal error):|XCTAssert|failed \(" xcodebuild.log | sort -u | head -40 | while IFS= read -r line; do
+            echo "::error::${line//$'\n'/ }"
+          done || true
+
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
