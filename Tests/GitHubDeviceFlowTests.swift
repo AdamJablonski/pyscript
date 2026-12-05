@@ -29,7 +29,7 @@ final class StubURLProtocol: URLProtocol {
             stream.close()
             body = data
         }
-        Self.requests.append((request.url!, String(decoding: body ?? Data(), as: UTF8.self)))
+        Self.requests.append((url: request.url!, body: String(decoding: body ?? Data(), as: UTF8.self)))
         let (status, json) = Self.replies.isEmpty ? (500, "{}") : Self.replies.removeFirst()
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil,
                                        headerFields: ["Content-Type": "application/json"])!
@@ -42,7 +42,6 @@ final class StubURLProtocol: URLProtocol {
 }
 
 final class GitHubDeviceFlowTests: XCTestCase {
-    private var slept: [Duration] = []
 
     private func makeFlow() -> GitHubDeviceFlow {
         var flow = GitHubDeviceFlow(clientID: "Iv1.test", session: StubURLProtocol.session())
