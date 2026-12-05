@@ -89,7 +89,7 @@ final class GitService: NSObject {
 
     static func friendly(_ message: String) -> String {
         if message.contains("401") || message.lowercased().contains("auth") {
-            return "Authentication failed. Add a personal access token in Settings → Git. (\(message))"
+            return "Authentication failed. Sign in with GitHub or add a token in Settings → Git. (\(message))"
         }
         return message
     }
@@ -114,22 +114,28 @@ final class GitService: NSObject {
     }
 
     func clone(url: String, ref: String? = nil, depth: Int = 50) async throws {
-        var args: [String: Any] = ["url": url, "depth": depth, "token": Self.token]
+        var args = Self.withCredentials(["url": url, "depth": depth])
         if let ref, !ref.isEmpty { args["ref"] = ref }
         _ = try await call("clone", args, as: Bool.self)
     }
 
     func push(force: Bool = false) async throws {
         struct PushResult: Decodable { let ok: Bool }
-        _ = try await call("push", ["token": Self.token, "force": force], as: PushResult.self)
+        _ = try await call("push", Self.withCredentials(["force": force]), as: PushResult.self)
     }
 
     func pull() async throws {
         let author = GitCredentials.author
-        _ = try await call("pull", ["token": Self.token, "name": author.name, "email": author.email], as: Bool.self)
+        _ = try await call("pull", Self.withCredentials(["name": author.name, "email": author.email]), as: Bool.self)
     }
 
-    private static var token: String { Keychain.get(GitCredentials.tokenAccount) ?? "" }
+    /// The token, and the only host it may be sent to when it came from "Sign in with GitHub".
+    static func withCredentials(_ args: [String: Any]) -> [String: Any] {
+        var result = args
+        result["token"] = GitCredentials.token
+        if let host = GitCredentials.tokenHost { result["tokenHost"] = host }
+        return result
+    }
 }
 
 extension GitService: WKScriptMessageHandler {

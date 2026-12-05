@@ -24,8 +24,8 @@ the Shortcuts app.
   Qwen3-1.7B, Qwen2.5-Coder-3B or -1.5B), Apple Intelligence on iOS 26, or your own
   OpenAI-compatible or Anthropic API key. It proposes edits as diffs that you
   apply or undo, and a "Fix" button sends runtime errors back to it.
-- **Git**: clone, commit, push, pull, branches and diffs with a personal access token
-  (isomorphic-git; no native libraries).
+- **Git**: clone, commit, push, pull, branches and diffs; sign in to GitHub with a
+  one-time code or use a personal access token (isomorphic-git; no native libraries).
 - **Shortcuts and Siri**: run a project or a JS/Python snippet in the background and
   get its output, open or create projects, read and write files, ask the model, and
   pull or push.
@@ -50,6 +50,11 @@ xcodebuild test -project Cider.xcodeproj -scheme Cider \
   -destination 'platform=iOS Simulator,name=iPhone 16' \
   -skipMacroValidation -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO
 ```
+
+To turn on **Sign in with GitHub**, create an OAuth app on GitHub (Settings → Developer
+settings → OAuth Apps), tick "Enable Device Flow", and build with its client ID:
+`xcodebuild … GITHUB_CLIENT_ID=Ov23li…` (or enter it in the app under Settings → Git →
+Advanced). The client ID is not a secret; the device flow has no client secret.
 
 CI (`.github/workflows/ios.yml`) does the same on every push. To install through
 TestFlight without a Mac, add the secrets listed in

@@ -99,7 +99,7 @@ struct GitView: View {
             Text("Repository")
         } footer: {
             if Keychain.get(GitCredentials.tokenAccount) == nil {
-                Text("To push or use private repositories, add a token in Settings → Git.")
+                Text("To push or use private repositories, sign in with GitHub or add a token in Settings → Git.")
             }
         }
     }
@@ -226,7 +226,7 @@ struct CloneView: View {
                     TextField("Branch (optional)", text: $branch)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                 } footer: {
-                    Text("Clones the latest 50 commits over HTTPS. Private repositories need a token in Settings → Git.")
+                    Text("Clones the latest 50 commits over HTTPS. Private repositories need you to sign in (Settings → Git).")
                 }
                 if busy {
                     Section { HStack { ProgressView(); Text(progressText.isEmpty ? "Cloning…" : progressText) } }

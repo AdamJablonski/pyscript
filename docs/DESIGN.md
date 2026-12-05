@@ -107,8 +107,16 @@ examples) under these conditions:
     `callAsyncJavaScript` and message replies, scoped by `ProjectPaths`;
   - `http`: a shim that calls `URLSession`, so there are no CORS problems and no proxy
     is needed.
-- Supported operations: HTTPS with a personal access token stored in the Keychain;
-  clone with `--depth`, status, add, commit, push, pull and branch switching.
+- Supported operations: clone with `--depth`, status, add, commit, push, pull and
+  branch switching over HTTPS.
+- Credentials, stored in the Keychain:
+  - **Sign in with GitHub** uses the OAuth device flow (`GitHubDeviceFlow`): the app
+    shows a short code, the user approves it at github.com/login/device, and the token
+    (scope `repo`) is only ever sent to `github.com`. It needs the client ID of an OAuth
+    app with Device Flow enabled: the `GITHUB_CLIENT_ID` build setting, or Settings →
+    Git → Advanced. Cider ships without one, so a build without it shows the button
+    disabled with an explanation.
+  - A pasted personal access token is sent to whichever host asks for credentials.
 
 ### Python (phase 5)
 - **Pyodide** (MPL-2.0), downloaded once on first use and cached in Application Support.

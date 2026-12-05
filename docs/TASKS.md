@@ -94,4 +94,5 @@ more than one. Each phase ends with a green CI run and a push to the `cider` bra
 - [x] Editor: completions for `cider.*` (JS and Python) and project file paths, Python and
   HTML snippets, Prettier formatting (loaded on first use), per-language key row whose
   pairs wrap the selection
-- [ ] GitHub sign-in with the device flow instead of a pasted token
+- [x] GitHub sign-in with the device flow (needs an OAuth app client ID; the token
+  is only sent to github.com); pasting a token still works

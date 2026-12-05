@@ -133,8 +133,20 @@ const progressLog = (event) => {
   } catch (_) {}
 };
 
-const authFor = (token) =>
-  token ? () => ({ username: "x-access-token", password: token }) : undefined;
+/** Credentials for a 401. A token from "Sign in with GitHub" (tokenHost) is only sent to that host. */
+export const authFor = (token, tokenHost) =>
+  token
+    ? (url) => {
+        if (tokenHost) {
+          let host = "";
+          try {
+            host = new URL(url).hostname.toLowerCase();
+          } catch (_) {}
+          if (host !== tokenHost) return undefined;
+        }
+        return { username: "x-access-token", password: token };
+      }
+    : undefined;
 
 const STATUS = (head, workdir, stage) => {
   // https://isomorphic-git.org/docs/en/statusMatrix
@@ -176,7 +188,7 @@ export const ops = {
     return true;
   },
 
-  async clone({ url, ref, depth = 50, token }) {
+  async clone({ url, ref, depth = 50, token, tokenHost }) {
     await git.clone({
       fs,
       http,
@@ -185,7 +197,7 @@ export const ops = {
       ref: ref || undefined,
       singleBranch: true,
       depth,
-      onAuth: authFor(token),
+      onAuth: authFor(token, tokenHost),
       onProgress: progressLog,
     });
     return true;
@@ -250,14 +262,14 @@ export const ops = {
     return true;
   },
 
-  async push({ token, remote = "origin", ref, force = false }) {
+  async push({ token, tokenHost, remote = "origin", ref, force = false }) {
     const branch = ref || (await git.currentBranch({ fs, dir }));
-    const r = await git.push({ fs, http, dir, remote, ref: branch, force, onAuth: authFor(token), onProgress: progressLog });
+    const r = await git.push({ fs, http, dir, remote, ref: branch, force, onAuth: authFor(token, tokenHost), onProgress: progressLog });
     if (r && r.ok === false) throw new Error(r.error || "Push was rejected");
     return { ok: true, refs: r ? Object.keys(r.refs || {}) : [] };
   },
 
-  async pull({ token, name, email, remote = "origin" }) {
+  async pull({ token, tokenHost, name, email, remote = "origin" }) {
     const branch = await git.currentBranch({ fs, dir });
     await git.pull({
       fs,
@@ -268,7 +280,7 @@ export const ops = {
       singleBranch: true,
       fastForward: true,
       author: { name, email },
-      onAuth: authFor(token),
+      onAuth: authFor(token, tokenHost),
       onProgress: progressLog,
     });
     return true;
