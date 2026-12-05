@@ -44,13 +44,11 @@ struct ProjectWorkspaceView: View {
         .navigationTitle(workspace.project.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
-        .inspector(isPresented: $showingAssistant) {
+        .modifier(AssistantPresentation(isWide: isWide, isPresented: $showingAssistant) {
             NavigationStack {
                 AssistantView(assistant: assistant, workspace: workspace, session: session)
             }
-            .inspectorColumnWidth(min: 320, ideal: 380, max: 520)
-            .presentationDetents([.medium, .large])
-        }
+        })
         .sheet(isPresented: $showingGit, onDismiss: { workspace.reloadFiles() }) {
             NavigationStack { GitView(workspace: workspace) }
         }
@@ -209,6 +207,28 @@ struct ProjectWorkspaceView: View {
         let file = parts.dropLast(2).joined(separator: ":")
         workspace.jump(toLine: line, in: file.isEmpty ? nil : file)
         if mode == .run { mode = isWide ? .split : .code }
+    }
+}
+
+/// The assistant: a side inspector on iPad, a sheet on iPhone. (`.inspector` on a view pushed
+/// onto a NavigationStack made iPhone pop straight back to the project list.)
+private struct AssistantPresentation<Panel: View>: ViewModifier {
+    let isWide: Bool
+    @Binding var isPresented: Bool
+    @ViewBuilder var panel: () -> Panel
+
+    func body(content: Content) -> some View {
+        if isWide {
+            content.inspector(isPresented: $isPresented) {
+                panel().inspectorColumnWidth(min: 320, ideal: 380, max: 520)
+            }
+        } else {
+            content.sheet(isPresented: $isPresented) {
+                panel()
+                    .presentationDetents([.medium, .large])
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            }
+        }
     }
 }
 
