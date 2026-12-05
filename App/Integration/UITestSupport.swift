@@ -24,6 +24,8 @@ struct TestEventOverlay: View {
 /// Deterministic state for the screenshot UI tests (launch argument `-uiTesting`).
 enum UITestSupport {
     static let isActive = ProcessInfo.processInfo.arguments.contains("-uiTesting")
+    /// `-uiTestingEvents` also shows the event log on screen (for diagnosing UI tests).
+    static let showsEvents = isActive && ProcessInfo.processInfo.arguments.contains("-uiTestingEvents")
 
     /// Demo projects created from the templates.
     static let demoProjects: [(name: String, template: String)] = [

@@ -66,7 +66,7 @@ final class EditBlockTests: XCTestCase {
 final class LineDiffTests: XCTestCase {
     func testDiff() {
         let d = LineDiff.diff("a\nb\nc", "a\nB\nc\nd")
-        XCTAssertEqual(d, [.same("a"), .added("B"), .removed("b"), .same("c"), .added("d")])
+        XCTAssertEqual(d, [.same("a"), .removed("b"), .added("B"), .same("c"), .added("d")])
         XCTAssertEqual(LineDiff.diff("x", "x"), [.same("x")])
     }
 
@@ -173,5 +173,13 @@ final class DeviceProfileTests: XCTestCase {
         XCTAssertEqual(six.recommendedRepo(in: ModelCatalog.entries, memoryGB: 5.6), "mlx-community/Qwen3-4B-4bit")
         XCTAssertEqual(six.recommendedRepo(in: ModelCatalog.entries, memoryGB: 3.7),
                        "mlx-community/Qwen2.5-Coder-1.5B-Instruct-4bit")
+    }
+}
+
+final class EditSummaryTests: XCTestCase {
+    func testChatShowsEditsAsOneLine() {
+        let reply = "Sure.\n\nindex.html\n<<<<<<< SEARCH\n<h1>A</h1>\n=======\n<h1>B</h1>\n>>>>>>> REPLACE\nDone."
+        XCTAssertEqual(EditBlockParser.summarizingEdits(reply), "Sure.\n\n✎ Edit to index.html\nDone.")
+        XCTAssertEqual(EditBlockParser.summarizingEdits("No edits here."), "No edits here.")
     }
 }

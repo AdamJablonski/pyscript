@@ -136,7 +136,7 @@ struct ProjectWorkspaceView: View {
                 ForEach(availableModes) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
-            .frame(maxWidth: isWide ? 260 : 160)
+            .fixedSize()   // keep "Code" / "Run" readable in a crowded toolbar
         }
         ToolbarItemGroup(placement: .primaryAction) {
             if mode != .run {

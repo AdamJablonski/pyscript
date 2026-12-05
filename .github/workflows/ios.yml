@@ -135,9 +135,6 @@ jobs:
           grep -E "error: -\[|Missing:|did not" ui.log | sort -u | head -30 | while IFS= read -r line; do
             echo "::warning::UI test: ${line}"
           done || true
-          sed -n '/DEBUG-TREE-START/,/DEBUG-TREE-END/p' ui.log | head -90 | while IFS= read -r line; do
-            echo "::notice::tree ${line}"
-          done || true
 
       - name: Report build errors as annotations
         if: failure()

@@ -31,6 +31,12 @@ final class ScreenshotTests: XCTestCase {
         return true
     }
 
+    /// The simulator shows a one-time "slide to type" tip over the keyboard.
+    private func dismissKeyboardTip() {
+        let button = app.buttons["Continue"].firstMatch
+        if button.waitForExistence(timeout: 2) { button.tap() }
+    }
+
     private func openProject(_ name: String) {
         // List rows are matched by their visible name; the identifier is not always exposed on the cell.
         let byID = app.buttons["project.\(name)"].firstMatch
@@ -48,21 +54,6 @@ final class ScreenshotTests: XCTestCase {
     }
 
     // MARK: Screens
-
-    /// Diagnostics: what the app shows right after opening a project.
-    func test00OpenProjectTimeline() {
-        _ = app.staticTexts["To-do"].waitForExistence(timeout: 10)
-        app.staticTexts["To-do"].firstMatch.tap()
-        usleep(300_000)
-        shot("90-debug-0.3s")
-        sleep(1)
-        shot("91-debug-1.3s")
-        sleep(3)
-        shot("92-debug-4.3s")
-        print("DEBUG-TREE-START")
-        print(app.debugDescription.split(separator: "\n").prefix(80).joined(separator: "\n"))
-        print("DEBUG-TREE-END")
-    }
 
     func test01ProjectsAndTemplates() {
         _ = app.staticTexts["To-do"].waitForExistence(timeout: 10)
@@ -86,6 +77,7 @@ final class ScreenshotTests: XCTestCase {
         let field = app.webViews.textFields.firstMatch
         if field.waitForExistence(timeout: 10) {
             field.tap()
+            dismissKeyboardTip()
             field.typeText("Buy train tickets\n")
             field.typeText("Charge headphones\n")
         }
@@ -99,6 +91,7 @@ final class ScreenshotTests: XCTestCase {
         let input = app.textFields["Ask or describe a change…"].firstMatch
         if input.waitForExistence(timeout: 10) {
             input.tap()
+            dismissKeyboardTip()
             input.typeText("Rename the list for my commute")
             shot("06-assistant")
             app.buttons["arrow.up.circle.fill"].firstMatch.tap()

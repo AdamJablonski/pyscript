@@ -143,8 +143,8 @@ private struct MessageBubble: View {
     var body: some View {
         HStack {
             if message.role == .user { Spacer(minLength: 40) }
-            Text(message.content)
-                .font(message.role == .assistant ? .system(.footnote, design: .monospaced) : .callout)
+            Text(message.role == .assistant ? EditBlockParser.summarizingEdits(message.content) : message.content)
+                .font(.callout)
                 .textSelection(.enabled)
                 .padding(10)
                 .background(message.role == .user ? Color.accentColor.opacity(0.15) : Color(uiColor: .secondarySystemBackground),

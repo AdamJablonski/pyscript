@@ -66,6 +66,27 @@ enum EditBlockParser {
     }
 
     /// Accepts "app.js", "`app.js`", "**app.js**", "File: app.js", "```js app.js" → "app.js".
+    /// Replaces SEARCH/REPLACE blocks with a one-line note; the diff is shown in the review sheet.
+    static func summarizingEdits(_ text: String) -> String {
+        let lines = text.components(separatedBy: "\n")
+        var out: [String] = []
+        var index = 0
+        while index < lines.count {
+            let line = lines[index]
+            if line.trimmingCharacters(in: .whitespaces).hasPrefix("<<<<<<<") {
+                // The file name is the line before the block.
+                let file = out.last.flatMap { EditBlockParser.cleanPath($0) }
+                if file != nil { out.removeLast() }
+                while index < lines.count, !lines[index].trimmingCharacters(in: .whitespaces).hasPrefix(">>>>>>>") { index += 1 }
+                out.append("✎ Edit to \(file ?? "a file")")
+            } else {
+                out.append(line)
+            }
+            index += 1
+        }
+        return out.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     static func cleanPath(_ line: String) -> String? {
         var s = line.trimmingCharacters(in: .whitespaces)
         if s.hasPrefix("```") {

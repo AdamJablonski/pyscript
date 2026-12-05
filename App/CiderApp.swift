@@ -24,7 +24,9 @@ struct CiderApp: App {
                 .onOpenURL { router.handle(url: $0, store: store) }
                 .onReceive(NotificationCenter.default.publisher(for: .ciderQuickAction)) { _ in openPendingQuickAction() }
                 .onAppear { openPendingQuickAction() }
-                .overlay(alignment: .bottom) { if UITestSupport.isActive { TestEventOverlay().padding(.bottom, 20) } }
+                .overlay(alignment: .bottom) {
+                    if UITestSupport.showsEvents { TestEventOverlay().padding(.bottom, 20) }
+                }
                 .onReceive(store.$projects) { SpotlightIndexer.update($0) }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
                     MLXProvider.releaseMemory()

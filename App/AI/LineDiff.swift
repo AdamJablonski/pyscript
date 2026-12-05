@@ -38,10 +38,10 @@ enum LineDiff {
             while i < n || j < m {
                 if i < n, j < m, midA[i] == midB[j] {
                     result.append(.same(midA[i])); i += 1; j += 1
-                } else if j < m, i == n || table[i][j + 1] >= table[i + 1][j] {
-                    result.append(.added(midB[j])); j += 1
+                } else if i < n, j == m || table[i + 1][j] >= table[i][j + 1] {
+                    result.append(.removed(midA[i])); i += 1   // removals first, like git diff
                 } else {
-                    result.append(.removed(midA[i])); i += 1
+                    result.append(.added(midB[j])); j += 1
                 }
             }
         }
