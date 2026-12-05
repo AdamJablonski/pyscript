@@ -3,12 +3,15 @@ import WebKit
 
 /// Serves a project's folder at `cider://app/<path>`. Gives each running app a stable
 /// origin so relative URLs, ES modules and `fetch()` of project files work.
+/// `cider://app/__cider/runtime/pyodide/<file>` is served from `RuntimeStore` (Python).
 @MainActor
 final class ProjectSchemeHandler: NSObject, WKURLSchemeHandler {
     nonisolated static let scheme = "cider"
     nonisolated static let entryURL = URL(string: "\(scheme)://app/index.html")!
 
     let projectRoot: URL
+    var entryPath = "index.html"
+    private var stopped: Set<ObjectIdentifier> = []
 
     init(projectRoot: URL) {
         self.projectRoot = projectRoot
@@ -33,9 +36,19 @@ final class ProjectSchemeHandler: NSObject, WKURLSchemeHandler {
             let data = try Data(contentsOf: url)
             return Response(statusCode: 200, contentType: MIME.type(forExtension: url.pathExtension), body: data)
         } catch {
-            let message = "Not found: \(rawPath)"
-            return Response(statusCode: 404, contentType: "text/plain; charset=utf-8", body: Data(message.utf8))
+            return notFound(rawPath)
         }
+    }
+
+    nonisolated static func notFound(_ path: String) -> Response {
+        Response(statusCode: 404, contentType: "text/plain; charset=utf-8", body: Data("Not found: \(path)".utf8))
+    }
+
+    /// "/__cider/runtime/pyodide/pyodide.js" → "pyodide.js"
+    nonisolated static func runtimeFile(forPath path: String) -> String? {
+        let trimmed = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        guard trimmed.hasPrefix(RuntimeStore.routePrefix) else { return nil }
+        return String(trimmed.dropFirst(RuntimeStore.routePrefix.count))
     }
 
     func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
@@ -43,7 +56,28 @@ final class ProjectSchemeHandler: NSObject, WKURLSchemeHandler {
             urlSchemeTask.didFailWithError(URLError(.badURL))
             return
         }
-        let result = Self.response(forPath: url.path, in: projectRoot)
+        if let file = Self.runtimeFile(forPath: url.path) {
+            let id = ObjectIdentifier(urlSchemeTask)
+            Task {
+                let result: Response
+                do {
+                    let data = try await RuntimeStore.shared.data(for: file)
+                    result = Response(statusCode: 200, contentType: MIME.type(forExtension: (file as NSString).pathExtension), body: data)
+                } catch {
+                    result = Response(statusCode: 502, contentType: "text/plain; charset=utf-8",
+                                      body: Data("Python runtime file \(file) is not available offline yet: \(error.localizedDescription)".utf8))
+                }
+                guard !stopped.contains(id) else { stopped.remove(id); return }
+                finish(urlSchemeTask, url: url, result)
+            }
+            return
+        }
+        var path = url.path
+        if path == "/" || path.isEmpty { path = entryPath }
+        finish(urlSchemeTask, url: url, Self.response(forPath: path, in: projectRoot))
+    }
+
+    private func finish(_ task: WKURLSchemeTask, url: URL, _ result: Response) {
         let headers = [
             "Content-Type": result.contentType,
             "Content-Length": String(result.body.count),
@@ -52,15 +86,15 @@ final class ProjectSchemeHandler: NSObject, WKURLSchemeHandler {
         ]
         guard let response = HTTPURLResponse(url: url, statusCode: result.statusCode,
                                              httpVersion: "HTTP/1.1", headerFields: headers) else {
-            urlSchemeTask.didFailWithError(URLError(.cannotParseResponse))
+            task.didFailWithError(URLError(.cannotParseResponse))
             return
         }
-        urlSchemeTask.didReceive(response)
-        urlSchemeTask.didReceive(result.body)
-        urlSchemeTask.didFinish()
+        task.didReceive(response)
+        task.didReceive(result.body)
+        task.didFinish()
     }
 
     func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
-        // Responses are produced synchronously in `start`, so there is nothing to cancel.
+        stopped.insert(ObjectIdentifier(urlSchemeTask))
     }
 }

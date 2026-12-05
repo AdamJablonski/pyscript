@@ -70,7 +70,7 @@ final class ModelManager: ObservableObject {
 
     var allEntries: [ModelCatalog.Entry] { ModelCatalog.entries + customEntries }
 
-    static var physicalMemoryGB: Double { Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824 }
+    nonisolated static var physicalMemoryGB: Double { Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824 }
 
     init(root: URL? = nil) {
         let base = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

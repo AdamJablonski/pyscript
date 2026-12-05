@@ -35,7 +35,7 @@ final class ProjectWorkspace: ObservableObject {
     private var autosaveTask: Task<Void, Never>?
     private let fm = FileManager.default
 
-    static let textExtensions: Set<String> = [
+    nonisolated static let textExtensions: Set<String> = [
         "html", "htm", "css", "js", "mjs", "cjs", "jsx", "ts", "tsx", "json", "txt", "md", "py",
         "svg", "xml", "csv", "webmanifest", "yml", "yaml", "toml", "gitignore",
     ]
@@ -76,7 +76,7 @@ final class ProjectWorkspace: ObservableObject {
         directories = dirList.sorted(by: order)
     }
 
-    static func isEditable(_ path: String) -> Bool {
+    nonisolated static func isEditable(_ path: String) -> Bool {
         let name = (path as NSString).lastPathComponent
         if name.hasPrefix(".") { return textExtensions.contains(String(name.dropFirst())) }
         return textExtensions.contains((path as NSString).pathExtension.lowercased())

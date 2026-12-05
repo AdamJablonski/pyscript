@@ -6,7 +6,7 @@ struct RunnerWebView: UIViewRepresentable {
     let projectRoot: URL
     @ObservedObject var session: RunSession
 
-    static let bridgeScript: String = {
+    nonisolated static let bridgeScript: String = {
         guard let url = Bundle.main.url(forResource: "cider-bridge", withExtension: "js", subdirectory: "WebRuntime"),
               let source = try? String(contentsOf: url, encoding: .utf8) else {
             assertionFailure("WebRuntime/cider-bridge.js missing from bundle")
@@ -14,6 +14,21 @@ struct RunnerWebView: UIViewRepresentable {
         }
         return source
     }()
+
+    /// Shared setup for the visible runner and the headless (Shortcuts) runner.
+    /// The caller adds the "cider" message handler.
+    @MainActor
+    static func makeConfiguration(projectRoot: URL, api: RunnerAPI) -> WKWebViewConfiguration {
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(ProjectSchemeHandler(projectRoot: projectRoot), forURLScheme: ProjectSchemeHandler.scheme)
+        // Per-project persistent storage, so localStorage and IndexedDB survive between runs.
+        config.websiteDataStore = RunnerAPI.dataStore(for: projectRoot)
+        config.allowsInlineMediaPlayback = true
+        let controller = config.userContentController
+        controller.addUserScript(WKUserScript(source: bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        controller.addScriptMessageHandler(api, contentWorld: .page, name: "ciderAsync")
+        return config
+    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(session: session)
@@ -49,17 +64,8 @@ struct RunnerWebView: UIViewRepresentable {
             currentRunID = runID
             tearDown()
 
-            let config = WKWebViewConfiguration()
-            config.setURLSchemeHandler(ProjectSchemeHandler(projectRoot: projectRoot),
-                                       forURLScheme: ProjectSchemeHandler.scheme)
-            // Each run gets fresh, non-persistent storage.
-            config.websiteDataStore = .nonPersistent()
-            config.allowsInlineMediaPlayback = true
-            let controller = config.userContentController
-            controller.addUserScript(WKUserScript(source: RunnerWebView.bridgeScript,
-                                                  injectionTime: .atDocumentStart,
-                                                  forMainFrameOnly: false))
-            controller.add(WeakScriptMessageHandler(self), name: "cider")
+            let config = RunnerWebView.makeConfiguration(projectRoot: projectRoot, api: RunnerAPI(projectRoot: projectRoot))
+            config.userContentController.add(WeakScriptMessageHandler(self), name: "cider")
 
             let webView = WKWebView(frame: container.bounds, configuration: config)
             webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -74,7 +80,7 @@ struct RunnerWebView: UIViewRepresentable {
 
         func tearDown() {
             guard let webView else { return }
-            webView.configuration.userContentController.removeScriptMessageHandler(forName: "cider")
+            webView.configuration.userContentController.removeAllScriptMessageHandlers()
             webView.navigationDelegate = nil
             webView.stopLoading()
             webView.removeFromSuperview()

@@ -54,6 +54,11 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UIFileSharingEnabled: true
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.cider.app
+            CFBundleURLSchemes: [cider]
+        NSLocationWhenInUseUsageDescription: Apps you build in Cider can ask for your location.
+        NSUserActivityTypes: [dev.cider.open-project]
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations:

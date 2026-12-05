@@ -2,23 +2,26 @@ import SwiftUI
 
 struct ProjectListView: View {
     @EnvironmentObject private var store: ProjectStore
+    @EnvironmentObject private var router: AppRouter
     @State private var showingNew = false
-    @State private var newName = ""
-    @State private var errorMessage: String?
     @State private var showingSettings = false
+    @State private var showingClone = false
+    @State private var errorMessage: String?
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $router.path) {
             List {
                 ForEach(store.projects) { project in
                     NavigationLink(value: project) {
-                        Label(project.name, systemImage: "folder")
+                        Label(project.name, systemImage: icon(for: project))
+                    }
+                    .contextMenu {
+                        Button { router.open(project, run: true) } label: { Label("Run", systemImage: "play.fill") }
+                        Button(role: .destructive) { delete(project) } label: { Label("Delete", systemImage: "trash") }
                     }
                 }
                 .onDelete { offsets in
-                    for index in offsets {
-                        do { try store.delete(store.projects[index]) } catch { errorMessage = error.localizedDescription }
-                    }
+                    offsets.map { store.projects[$0] }.forEach(delete)
                 }
             }
             .overlay {
@@ -26,10 +29,11 @@ struct ProjectListView: View {
                     ContentUnavailableView {
                         Label("No projects yet", systemImage: "hammer")
                     } description: {
-                        Text("Create a project to start building an app.")
+                        Text("Create a project or clone one from GitHub to start building an app.")
                     } actions: {
                         Button("New project") { showingNew = true }
                             .buttonStyle(.borderedProminent)
+                        Button("Clone repository") { showingClone = true }
                     }
                 }
             }
@@ -42,19 +46,20 @@ struct ProjectListView: View {
                     Button { showingSettings = true } label: { Label("Settings", systemImage: "gearshape") }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { showingNew = true } label: { Label("New project", systemImage: "plus") }
+                    Menu {
+                        Button { showingNew = true } label: { Label("New project", systemImage: "doc.badge.plus") }
+                        Button { showingClone = true } label: { Label("Clone repository…", systemImage: "arrow.down.doc") }
+                    } label: {
+                        Label("Add", systemImage: "plus")
+                    }
                 }
             }
             .refreshable { store.reload() }
             .sheet(isPresented: $showingSettings) { SettingsView() }
-            .alert("New project", isPresented: $showingNew) {
-                TextField("Name", text: $newName)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                Button("Create") { createProject() }
-                Button("Cancel", role: .cancel) { newName = "" }
-            } message: {
-                Text("Starts from the HTML / JavaScript template.")
+            .sheet(isPresented: $showingClone) { CloneView().environmentObject(store) }
+            .sheet(isPresented: $showingNew) {
+                NewProjectView { project in router.open(project) }
+                    .environmentObject(store)
             }
             .alert("Error", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -64,10 +69,59 @@ struct ProjectListView: View {
         }
     }
 
-    private func createProject() {
-        defer { newName = "" }
+    private func icon(for project: Project) -> String {
+        FileManager.default.fileExists(atPath: project.url.appendingPathComponent("main.py").path)
+            ? "chevron.left.forwardslash.chevron.right" : "folder"
+    }
+
+    private func delete(_ project: Project) {
+        do { try store.delete(project) } catch { errorMessage = error.localizedDescription }
+    }
+}
+
+struct NewProjectView: View {
+    @EnvironmentObject private var store: ProjectStore
+    @Environment(\.dismiss) private var dismiss
+    var onCreate: (Project) -> Void
+    @State private var name = ""
+    @State private var template = ProjectTemplate.all[0]
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: $name)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } footer: {
+                    if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
+                }
+                Section("Template") {
+                    Picker("Template", selection: $template) {
+                        ForEach(ProjectTemplate.all) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                }
+            }
+            .navigationTitle("New project")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create") { create() }.disabled(!ProjectStore.isValidName(name))
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func create() {
         do {
-            try store.create(name: newName)
+            let project = try store.create(name: name, template: template)
+            dismiss()
+            onCreate(project)
         } catch {
             errorMessage = error.localizedDescription
         }

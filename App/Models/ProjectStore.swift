@@ -12,6 +12,7 @@ struct ProjectTemplate: Identifiable, Hashable {
 
     static let all: [ProjectTemplate] = [
         ProjectTemplate(id: "html-app", title: "HTML / JavaScript app"),
+        ProjectTemplate(id: "py-app", title: "Python app (Pyodide)"),
     ]
 }
 
@@ -57,7 +58,7 @@ final class ProjectStore: ObservableObject {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    static func isValidName(_ name: String) -> Bool {
+    nonisolated static func isValidName(_ name: String) -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, trimmed.count <= 64, !trimmed.hasPrefix(".") else { return false }
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " -_."))
@@ -79,6 +80,27 @@ final class ProjectStore: ObservableObject {
         }
         reload()
         return Project(url: dest)
+    }
+
+    /// Creates an empty project folder (used for cloning).
+    @discardableResult
+    func createEmpty(name: String) throws -> Project {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard Self.isValidName(trimmed) else { throw ProjectStoreError.invalidName }
+        let dest = root.appendingPathComponent(trimmed, isDirectory: true)
+        guard !fm.fileExists(atPath: dest.path) else { throw ProjectStoreError.alreadyExists(trimmed) }
+        try fm.createDirectory(at: dest, withIntermediateDirectories: true)
+        reload()
+        return Project(url: dest)
+    }
+
+    /// "https://github.com/user/my-app.git" → "my-app"
+    nonisolated static func suggestedName(forRepoURL url: String) -> String {
+        var name = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        while name.hasSuffix("/") { name.removeLast() }
+        name = (name as NSString).lastPathComponent
+        if name.hasSuffix(".git") { name.removeLast(4) }
+        return name
     }
 
     func delete(_ project: Project) throws {

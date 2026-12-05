@@ -23,7 +23,7 @@ jobs:
           node-version: 22
       - name: Rebuild web bundles and check they are committed
         run: |
-          for dir in editor; do
+          for dir in editor git-bridge; do
             (cd "$dir" && npm ci && npm run build)
           done
           git diff --exit-code -- WebRuntime || (echo "::error::Web bundles are out of date. Run 'npm run build' in the package folder and commit." && exit 1)

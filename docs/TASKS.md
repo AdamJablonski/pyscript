@@ -39,26 +39,28 @@ more than one. Each phase ends with a green CI run and a push to the `cider` bra
 - [x] Increased-memory-limit entitlement; device-only guards
 
 ## Phase 4 — Git
-- [ ] Bundle isomorphic-git; headless Git WebView
-- [ ] `fs` bridge (promises API) scoped by `ProjectPaths`
-- [ ] `http` bridge via `URLSession`
-- [ ] Keychain token storage; clone, status, diff, commit, push, pull, branches
-- [ ] Git tab UI; AI-written commit messages
+- [x] Bundle isomorphic-git; headless Git WebView
+- [x] `fs` bridge (promises API) scoped by `ProjectPaths`
+- [x] `http` bridge via `URLSession`
+- [x] Keychain token storage; clone, status, diff, commit, push, pull, branches
+- [x] Git tab UI; AI-written commit messages
 
 ## Phase 5 — Python, native APIs, export
-- [ ] Pyodide download and cache; `py-app` template
-- [ ] `window.cider` APIs: storage (key/value), files, share sheet, notifications,
+- [x] Pyodide download and cache; `py-app` template
+- [x] `window.cider` APIs: storage (`localStorage`/IndexedDB in a per-project
+      persistent data store), files, share sheet, notifications,
       location, clipboard
-- [ ] Export: zip share, PWA bundle (manifest + service worker)
-- [ ] Home Screen quick actions for recent projects
+- [x] Export: zip share, PWA bundle (manifest + service worker)
+- [x] Home Screen quick actions for recent projects
 
 ## Phase 6 — Apple Shortcuts (App Intents)
-- [ ] `ProjectEntity` (`AppEntity` + `EntityQuery`, `IndexedEntity` for Spotlight)
-- [ ] Headless runner: run a project or a code snippet in an off-screen WKWebView
+- [x] `ProjectEntity` (`AppEntity` + `EntityStringQuery`)
+- [ ] `IndexedEntity` for Spotlight (later)
+- [x] Headless runner: run a project or a code snippet in an off-screen WKWebView
       (JS) or Pyodide (Python), with a timeout, and return the result
-- [ ] `cider.shortcut.input` / `cider.shortcut.output(value)` API for apps that run
+- [x] `cider.shortcut.input` / `cider.shortcut.output(value)` API for apps that run
       inside Shortcuts
-- [ ] Intents:
+- [x] Intents:
   - Run Project (input → output)
   - Run JavaScript
   - Run Python
@@ -69,11 +71,12 @@ more than one. Each phase ends with a green CI run and a push to the `cider` bra
   - Write File
   - Ask Local Model (prompt → text)
   - Git Pull, Git Commit and Push
-- [ ] `AppShortcutsProvider` with Siri phrases; parameter summaries
-- [ ] Mini-apps can call Shortcuts: `cider.runShortcut(name, input)` through
+- [x] `AppShortcutsProvider` with Siri phrases; parameter summaries
+- [x] Mini-apps can call Shortcuts: `cider.runShortcut(name, input)` through
       `shortcuts://x-callback-url`, with the result returned to the page
-- [ ] Control Center controls and widgets for pinned projects (iOS 18+)
-- [ ] Tests for entity queries and the headless runner
+- [ ] Control Center controls and widgets for pinned projects (iOS 18+); needs a
+      widget extension target, moved to phase 7
+- [x] Tests for entity queries and the headless runner
 
 ## Phase 7 — Release
 - [ ] App icon, polish, TestFlight workflow (signing through repository secrets)

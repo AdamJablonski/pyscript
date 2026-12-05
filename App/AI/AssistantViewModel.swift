@@ -11,7 +11,7 @@ final class AssistantViewModel: ObservableObject {
     @Published var errorMessage: String?
 
     var contextBuilder = ContextBuilder()
-    var providerFactory: () -> any LLMProvider = { ModelManager.shared.currentProvider() }
+    var providerFactory: @MainActor () -> any LLMProvider = { ModelManager.shared.currentProvider() }
 
     private var generation: Task<Void, Never>?
     private var undoStack: [[(path: String, before: String?)]] = []

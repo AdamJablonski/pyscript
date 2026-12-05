@@ -12,6 +12,9 @@ struct ProjectWorkspaceView: View {
     @StateObject private var session = RunSession()
     @StateObject private var assistant = AssistantViewModel()
     @State private var showingAssistant = false
+    @State private var showingGit = false
+    @State private var exportURL: URL?
+    @EnvironmentObject private var router: AppRouter
     @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage("editorFontSize") private var fontSize = 14.0
     @State private var mode: Mode = .code
@@ -48,6 +51,9 @@ struct ProjectWorkspaceView: View {
             .inspectorColumnWidth(min: 320, ideal: 380, max: 520)
             .presentationDetents([.medium, .large])
         }
+        .sheet(isPresented: $showingGit, onDismiss: { workspace.reloadFiles() }) {
+            NavigationStack { GitView(workspace: workspace) }
+        }
         .sheet(isPresented: $showingFiles) {
             NavigationStack {
                 FileBrowserView(workspace: workspace) { _ in showingFiles = false }
@@ -73,6 +79,16 @@ struct ProjectWorkspaceView: View {
             if !wide && mode == .split { mode = .code }
         }
         .onDisappear { workspace.save() }
+        .onAppear {
+            router.noteRecent(workspace.project.name)
+            if router.runOnOpen == workspace.project.name {
+                router.runOnOpen = nil
+                run()
+            }
+        }
+        .sheet(item: Binding(get: { exportURL.map(ExportItem.init) }, set: { if $0 == nil { exportURL = nil } })) { item in
+            ActivityView(items: [item.url])
+        }
         .alert("Error", isPresented: Binding(get: { workspace.lastError != nil },
                                              set: { if !$0 { workspace.lastError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -128,6 +144,14 @@ struct ProjectWorkspaceView: View {
                     Label(fileTitle, systemImage: "sidebar.left")
                 }
                 Menu {
+                    Button { workspace.save(); showingGit = true } label: { Label("Git…", systemImage: "arrow.triangle.branch") }
+                    Menu {
+                        Button { export(pwa: false) } label: { Label("Project (.zip)", systemImage: "doc.zipper") }
+                        Button { export(pwa: true) } label: { Label("Web app / PWA (.zip)", systemImage: "globe") }
+                    } label: {
+                        Label("Export", systemImage: "square.and.arrow.up")
+                    }
+                    Divider()
                     Button { fontSize = min(fontSize + 1, 28) } label: { Label("Larger text", systemImage: "textformat.size.larger") }
                     Button { fontSize = max(fontSize - 1, 9) } label: { Label("Smaller text", systemImage: "textformat.size.smaller") }
                     Button { workspace.save() } label: { Label("Save now", systemImage: "square.and.arrow.down") }
@@ -152,6 +176,16 @@ struct ProjectWorkspaceView: View {
             mode = isWide ? .split : .run   // onChange(of: mode) starts the run
         } else {
             session.restart()
+        }
+    }
+
+    private func export(pwa: Bool) {
+        workspace.save()
+        do {
+            exportURL = pwa ? try ExportService.exportPWA(project: workspace.project)
+                            : try ExportService.exportZip(project: workspace.project)
+        } catch {
+            workspace.lastError = error.localizedDescription
         }
     }
 
@@ -185,4 +219,21 @@ struct RunPane: View {
                 .frame(height: consoleExpanded ? 200 : 44)
         }
     }
+}
+
+
+private struct ExportItem: Identifiable {
+    let url: URL
+    var id: String { url.path }
+}
+
+/// UIActivityViewController for sharing files.
+struct ActivityView: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
