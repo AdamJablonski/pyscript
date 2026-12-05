@@ -3,68 +3,67 @@ import SwiftUI
 struct ProjectWorkspaceView: View {
     enum Mode: String, CaseIterable, Identifiable {
         case code = "Code"
+        case split = "Split"
         case run = "Run"
         var id: String { rawValue }
     }
 
     @StateObject private var workspace: ProjectWorkspace
     @StateObject private var session = RunSession()
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @AppStorage("editorFontSize") private var fontSize = 14.0
     @State private var mode: Mode = .code
-    @State private var showingNewFile = false
-    @State private var newFileName = ""
+    @State private var showingFiles = false
+    @State private var showingSidebar = true
 
     init(project: Project) {
         _workspace = StateObject(wrappedValue: ProjectWorkspace(project: project))
     }
 
+    private var isWide: Bool { sizeClass == .regular }
+    private var availableModes: [Mode] { isWide ? Mode.allCases : [.code, .run] }
+
     var body: some View {
-        Group {
-            switch mode {
-            case .code:
-                CodeEditorView(text: $workspace.text)
-                    .overlay {
-                        if workspace.openFile == nil {
-                            ContentUnavailableView("No file open", systemImage: "doc.text",
-                                                   description: Text("Pick or create a file."))
-                        }
-                    }
-            case .run:
-                RunPane(projectRoot: workspace.project.url, session: session)
+        HStack(spacing: 0) {
+            if isWide && showingSidebar && mode != .run {
+                NavigationStack {
+                    FileBrowserView(workspace: workspace)
+                        .navigationTitle("Files")
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+                .frame(width: 260)
+                Divider()
             }
+            content
         }
         .navigationTitle(workspace.project.name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("Mode", selection: $mode) {
-                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 200)
+        .toolbar { toolbar }
+        .sheet(isPresented: $showingFiles) {
+            NavigationStack {
+                FileBrowserView(workspace: workspace) { _ in showingFiles = false }
+                    .navigationTitle("Files")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Done") { showingFiles = false } }
+                    }
             }
-            ToolbarItemGroup(placement: .primaryAction) {
-                if mode == .code {
-                    fileMenu
-                    Button { workspace.save() } label: { Label("Save", systemImage: "square.and.arrow.down") }
-                        .disabled(!workspace.isDirty)
-                }
-                Button { run() } label: { Label("Run", systemImage: "play.fill") }
-            }
+            .presentationDetents([.medium, .large])
         }
         .onChange(of: mode) { _, newMode in
-            if newMode == .run { workspace.save() }
+            if newMode != .code {
+                workspace.save()
+                session.restart()
+            }
+        }
+        .onChange(of: workspace.saveRevision) { _, _ in
+            // Live preview: re-run after each (auto)save while the preview is visible.
+            if mode == .split { session.restart() }
+        }
+        .onChange(of: isWide) { _, wide in
+            if !wide && mode == .split { mode = .code }
         }
         .onDisappear { workspace.save() }
-        .alert("New file", isPresented: $showingNewFile) {
-            TextField("path/name.js", text: $newFileName)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button("Create") {
-                workspace.createFile(newFileName)
-                newFileName = ""
-            }
-            Button("Cancel", role: .cancel) { newFileName = "" }
-        }
         .alert("Error", isPresented: Binding(get: { workspace.lastError != nil },
                                              set: { if !$0 { workspace.lastError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -73,30 +72,62 @@ struct ProjectWorkspaceView: View {
         }
     }
 
-    private var fileMenu: some View {
-        Menu {
-            Section("Files") {
-                ForEach(workspace.files, id: \.self) { file in
-                    Button {
-                        workspace.open(file)
-                    } label: {
-                        if file == workspace.openFile {
-                            Label(file, systemImage: "checkmark")
-                        } else {
-                            Text(file)
-                        }
-                    }
+    @ViewBuilder
+    private var content: some View {
+        switch mode {
+        case .code:
+            editor
+        case .split:
+            HStack(spacing: 0) {
+                editor
+                Divider()
+                RunPane(projectRoot: workspace.project.url, session: session, onSelectLocation: jump)
+            }
+        case .run:
+            RunPane(projectRoot: workspace.project.url, session: session, onSelectLocation: jump)
+        }
+    }
+
+    private var editor: some View {
+        CodeEditorView(text: $workspace.text,
+                       fileName: workspace.openFile,
+                       documentVersion: workspace.documentVersion,
+                       jumpRequest: workspace.jumpRequest,
+                       fontSize: fontSize)
+            .overlay {
+                if workspace.openFile == nil {
+                    ContentUnavailableView("No file open", systemImage: "doc.text",
+                                           description: Text("Pick or create a file."))
                 }
             }
-            Button { showingNewFile = true } label: { Label("New file…", systemImage: "doc.badge.plus") }
-            if let open = workspace.openFile {
-                Button(role: .destructive) { workspace.deleteFile(open) } label: {
-                    Label("Delete \(open)", systemImage: "trash")
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Picker("Mode", selection: $mode) {
+                ForEach(availableModes) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .frame(maxWidth: isWide ? 260 : 160)
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            if mode != .run {
+                Button {
+                    if isWide { withAnimation { showingSidebar.toggle() } } else { showingFiles = true }
+                } label: {
+                    Label(fileTitle, systemImage: "sidebar.left")
+                }
+                Menu {
+                    Button { fontSize = min(fontSize + 1, 28) } label: { Label("Larger text", systemImage: "textformat.size.larger") }
+                    Button { fontSize = max(fontSize - 1, 9) } label: { Label("Smaller text", systemImage: "textformat.size.smaller") }
+                    Button { workspace.save() } label: { Label("Save now", systemImage: "square.and.arrow.down") }
+                        .disabled(!workspace.isDirty)
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
                 }
             }
-        } label: {
-            Label(fileTitle, systemImage: "doc.text")
-                .labelStyle(.titleAndIcon)
+            Button { run() } label: { Label("Run", systemImage: "play.fill") }
         }
     }
 
@@ -107,21 +138,34 @@ struct ProjectWorkspaceView: View {
 
     private func run() {
         workspace.save()
-        session.restart()
-        mode = .run
+        if mode == .code {
+            mode = isWide ? .split : .run   // onChange(of: mode) starts the run
+        } else {
+            session.restart()
+        }
+    }
+
+    /// Opens "file:line:column" from the console in the editor.
+    private func jump(to location: String) {
+        let parts = location.split(separator: ":")
+        guard parts.count >= 2, let line = Int(parts[parts.count - 2]) else { return }
+        let file = parts.dropLast(2).joined(separator: ":")
+        workspace.jump(toLine: line, in: file.isEmpty ? nil : file)
+        if mode == .run { mode = isWide ? .split : .code }
     }
 }
 
-private struct RunPane: View {
+struct RunPane: View {
     let projectRoot: URL
     @ObservedObject var session: RunSession
+    var onSelectLocation: (String) -> Void = { _ in }
     @State private var consoleExpanded = true
 
     var body: some View {
         VStack(spacing: 0) {
             RunnerWebView(projectRoot: projectRoot, session: session)
             Divider()
-            ConsoleView(session: session, expanded: $consoleExpanded)
+            ConsoleView(session: session, expanded: $consoleExpanded, onSelectLocation: onSelectLocation)
                 .frame(height: consoleExpanded ? 200 : 44)
         }
     }

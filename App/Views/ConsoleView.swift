@@ -3,6 +3,7 @@ import SwiftUI
 struct ConsoleView: View {
     @ObservedObject var session: RunSession
     @Binding var expanded: Bool
+    var onSelectLocation: (String) -> Void = { _ in }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -34,7 +35,7 @@ struct ConsoleView: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 4) {
                             ForEach(session.entries) { entry in
-                                ConsoleRow(entry: entry).id(entry.id)
+                                ConsoleRow(entry: entry, onSelectLocation: onSelectLocation).id(entry.id)
                             }
                         }
                         .padding(.horizontal, 12)
@@ -52,6 +53,7 @@ struct ConsoleView: View {
 
 private struct ConsoleRow: View {
     let entry: ConsoleEntry
+    var onSelectLocation: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -62,7 +64,13 @@ private struct ConsoleRow: View {
                     .textSelection(.enabled)
             }
             if let location = entry.location {
-                Text(location).foregroundStyle(.secondary).padding(.leading, 20)
+                Button { onSelectLocation(location) } label: {
+                    Text(location).underline()
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 20)
+                .accessibilityHint("Opens this line in the editor")
             }
         }
         .font(.system(.caption, design: .monospaced))

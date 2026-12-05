@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Cider editor</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: Canvas; color: CanvasText; -webkit-text-size-adjust: 100%; }
+    #editor { height: 100%; }
+    #editor .cm-editor { height: 100%; }
+    #editor .cm-scroller { overscroll-behavior: contain; }
+    #editor .cm-editor.cm-focused { outline: none; }
+    #keybar {
+      position: fixed; left: 0; right: 0; top: 0; z-index: 10;
+      display: flex; gap: 4px; padding: 4px 6px;
+      overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      background: color-mix(in srgb, Canvas 88%, CanvasText 12%);
+      border-top: 1px solid color-mix(in srgb, Canvas 75%, CanvasText 25%);
+    }
+    #keybar[hidden] { display: none; }
+    #keybar::-webkit-scrollbar { display: none; }
+    #keybar button {
+      flex: 0 0 auto; min-width: 38px; height: 36px; padding: 0 8px;
+      font: 500 16px ui-monospace, Menlo, monospace;
+      color: CanvasText; background: Canvas;
+      border: 0; border-radius: 6px;
+      box-shadow: 0 1px 0 color-mix(in srgb, Canvas 60%, CanvasText 40%);
+      -webkit-user-select: none; user-select: none; touch-action: manipulation;
+    }
+    #keybar button:active { background: color-mix(in srgb, Canvas 70%, CanvasText 30%); }
+  </style>
+</head>
+<body>
+  <div id="editor"></div>
+  <div id="keybar" hidden role="toolbar" aria-label="Code keys"></div>
+  <script src="editor.js"></script>
+</body>
+</html>

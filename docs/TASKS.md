@@ -17,14 +17,15 @@ more than one. Each phase ends with a green CI run and a push to the `cider` bra
 - [x] Unit tests
 - [x] GitHub Actions: XcodeGen → build + test on the iOS simulator
 
-## Phase 2 — Editor
-- [ ] CodeMirror 6 bundle (HTML/CSS/JS/Python modes, search, bracket matching,
+## Phase 2 — Editor ✅
+- [x] CodeMirror 6 bundle (HTML/CSS/JS/Python modes, search, bracket matching,
       touch-friendly)
-- [ ] `CodeEditorView`: WebView host with a Swift ↔ JS bridge (load, change, save)
-- [ ] Extra key row above the keyboard (tab, brackets, quotes, undo/redo, arrows)
-- [ ] File tree: folders, rename, delete, move
-- [ ] Autosave with debounce; save before run
-- [ ] Split view on iPad (code and preview side by side)
+- [x] `CodeEditorView`: WebView host with a Swift ↔ JS bridge (load, change, save)
+- [x] Extra key row above the keyboard (tab, brackets, quotes, undo/redo, arrows)
+- [x] File tree: folders, rename, delete, move
+- [x] Autosave with debounce; save before run
+- [x] Split view on iPad (code and preview side by side, live preview after autosave)
+- [x] Tap an error location in the console to jump to the line
 
 ## Phase 3 — On-device AI
 - [ ] `LLMProvider` protocol, with MLX, Foundation Models, remote and mock
