@@ -66,7 +66,9 @@ final class ScreenshotTests: XCTestCase {
 
     func test02EditorFilesAndRun() {
         openProject("To-do")
-        sleep(2) // editor web view
+        // Wait for CodeMirror to render the file before taking the picture.
+        if !waitForWebText("doctype", timeout: 15) { XCTFail("Editor did not show index.html") }
+        sleep(1)
         shot("03-editor")
         if tap(app.buttons["files-button"].firstMatch) {
             sleep(1)
