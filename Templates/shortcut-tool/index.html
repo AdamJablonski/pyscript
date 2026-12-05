@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Text tool</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Text tool</h1>
+    <p class="hint">Try it here, or use it from the Shortcuts app with the <b>Run Cider Project</b> action:
+      the action's input goes in, the result comes out.</p>
+    <label for="mode">Action</label>
+    <select id="mode"></select>
+    <label for="input">Text</label>
+    <textarea id="input" rows="6">Ideas for the train ride:
+  build a habit tracker
+  try the canvas game template
+  write a Python script for my budget</textarea>
+    <label for="output">Result</label>
+    <textarea id="output" rows="6" readonly></textarea>
+    <div class="row">
+      <button id="copy">Copy</button>
+      <button id="share" class="ghost">Share</button>
+    </div>
+  </main>
+  <script src="tool.js" type="module"></script>
+</body>
+</html>

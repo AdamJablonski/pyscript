@@ -99,7 +99,18 @@ struct NewProjectView: View {
                 }
                 Section("Template") {
                     Picker("Template", selection: $template) {
-                        ForEach(ProjectTemplate.all) { Text($0.title).tag($0) }
+                        ForEach(ProjectTemplate.all) { item in
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.title)
+                                    Text(item.summary).font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: item.systemImage)
+                            }
+                            .tag(item)
+                            .accessibilityIdentifier("template.\(item.id)")
+                        }
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()

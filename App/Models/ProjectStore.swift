@@ -9,10 +9,22 @@ struct Project: Identifiable, Hashable {
 struct ProjectTemplate: Identifiable, Hashable {
     let id: String
     let title: String
+    var summary: String = ""
+    var systemImage: String = "doc"
 
     static let all: [ProjectTemplate] = [
-        ProjectTemplate(id: "html-app", title: "HTML / JavaScript app"),
-        ProjectTemplate(id: "py-app", title: "Python app (Pyodide)"),
+        ProjectTemplate(id: "html-app", title: "HTML / JavaScript app",
+                        summary: "A minimal starting point.", systemImage: "chevron.left.forwardslash.chevron.right"),
+        ProjectTemplate(id: "py-app", title: "Python app",
+                        summary: "Python with Pyodide, updating the page.", systemImage: "terminal"),
+        ProjectTemplate(id: "todo-pwa", title: "To-do list",
+                        summary: "Saves offline; export it as an installable web app.", systemImage: "checklist"),
+        ProjectTemplate(id: "canvas-game", title: "Canvas game",
+                        summary: "Touch controls, animation and haptics.", systemImage: "gamecontroller"),
+        ProjectTemplate(id: "py-data", title: "Python data & charts",
+                        summary: "pandas and matplotlib on a CSV file.", systemImage: "chart.bar.xaxis"),
+        ProjectTemplate(id: "shortcut-tool", title: "Shortcuts tool",
+                        summary: "A text tool you can run from the Shortcuts app.", systemImage: "square.2.layers.3d"),
     ]
 }
 

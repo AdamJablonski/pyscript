@@ -101,6 +101,8 @@ struct ContextBuilder {
 /// Short description of `window.cider` for prompts (kept in sync with cider-bridge.js).
 enum CiderAPIDocs {
     static let summary = """
-    cider.haptic("light"|"medium"|"heavy"|"success"|"warning"|"error");     await cider.files.read(path) / write(path, text) / list() (paths relative to the project);     await cider.clipboard.read() / write(text); await cider.share(text);     await cider.notify(title, body); await cider.location() → {latitude, longitude};     await cider.runShortcut(name, input) → text; await cider.shortcut.input() and     cider.shortcut.output(value) when run from Shortcuts; await cider.runPython(code)     (Pyodide; or <script type="text/python" src="main.py">, where `from js import document, cider` works)
+    cider.haptic("light"|"medium"|"heavy"|"success"|"warning"|"error");     await cider.files.read(path) / write(path, text) / list() (paths relative to the project);     await cider.clipboard.read() / write(text); await cider.share(text);     await cider.notify(title, body); await cider.location() → {latitude, longitude};     await cider.runShortcut(name, input) → text; await cider.shortcut.input() and     cider.shortcut.output(value) when run from Shortcuts; await cider.runPython(code)     (Pyodide; or <script type="text/python" src="main.py">, where `from js import document, cider` works; \
+    imports of numpy/pandas/matplotlib load automatically, `import helpers` loads helpers.py from the project, \
+    other PyPI packages go in requirements.txt; render matplotlib with savefig to a data: URL)
     """
 }

@@ -98,6 +98,19 @@ document.querySelector("h1").textContent = "Hello from Python"
 cider.haptic("light")
 ```
 
+- Packages Pyodide builds (numpy, pandas, matplotlib, scipy, …) load automatically from
+  your `import` lines and are cached; Settings → Python can download them ahead of time.
+- `import helpers` loads `helpers.py` from the project (packages in folders work too),
+  and errors point to the right file and line.
+- Other pure-Python packages go in `requirements.txt` (one per line) and install from
+  PyPI with micropip; list a `.whl` file in the project instead to work offline.
+
+### Templates
+
+New projects can start from: HTML/JS app, Python app, To-do list (offline, installable
+as a web app), Canvas game, Python data & charts (pandas + matplotlib), and Shortcuts
+tool (a text tool that runs as a Shortcuts action).
+
 ### From Shortcuts
 
 The **Run Cider Project** action runs a project without showing it. The project reads

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Caches downloadable runtimes (Pyodide) in Application Support and serves them to running apps
@@ -15,8 +16,22 @@ actor RuntimeStore {
     static let pyodideCore = ["pyodide.js", "pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm",
                               "python_stdlib.zip", "pyodide-lock.json"]
 
+    /// Packages offered for offline use in Settings → Python (sizes include dependencies).
+    static let offlinePackages: [(name: String, title: String, approxMB: Int)] = [
+        ("numpy", "numpy", 3),
+        ("pandas", "pandas", 8),
+        ("matplotlib", "matplotlib", 13),
+        ("micropip", "micropip (for requirements.txt and PyPI packages)", 1),
+    ]
+
     let root: URL
     private var inFlight: [String: Task<Data, Error>] = [:]
+    private var lockCache: PyodideLock?
+
+    struct ChecksumError: LocalizedError {
+        let file: String
+        var errorDescription: String? { "\(file) did not match its published checksum and was not saved." }
+    }
 
     init(root: URL? = nil) {
         let base = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -49,11 +64,17 @@ actor RuntimeStore {
         guard Self.isValidFileName(file) else { throw URLError(.badURL) }
         let local = cachedURL(for: file)
         if let data = try? Data(contentsOf: local) { return data }
+        // Package files are listed in the lock file with a SHA-256; verify them before caching.
+        let expected = file == "pyodide-lock.json" ? nil : (try? await lock())?.byFile[file]?.sha256
+        // (checked after the await above, so concurrent requests share one download)
         if let task = inFlight[file] { return try await task.value }
         let task = Task<Data, Error> {
             let (data, response) = try await URLSession.shared.data(from: Self.pyodideCDN.appendingPathComponent(file))
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                 throw URLError(.fileDoesNotExist)
+            }
+            if let expected, !expected.isEmpty, Self.sha256Hex(data) != expected.lowercased() {
+                throw ChecksumError(file: file)
             }
             try data.write(to: local, options: .atomic)
             return data
@@ -71,11 +92,59 @@ actor RuntimeStore {
         }
     }
 
+    static func sha256Hex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Pyodide's package index (downloaded with the core runtime).
+    func lock() async throws -> PyodideLock {
+        if let lockCache { return lockCache }
+        let lock = try PyodideLock(data: try await data(for: "pyodide-lock.json"))
+        lockCache = lock
+        return lock
+    }
+
+    /// The lock file if it is already cached (no network).
+    nonisolated func cachedLock() -> PyodideLock? {
+        guard let data = try? Data(contentsOf: cachedURL(for: "pyodide-lock.json")) else { return nil }
+        return try? PyodideLock(data: data)
+    }
+
+    /// True when the package and its dependencies are cached.
+    nonisolated func isPackageAvailable(_ name: String) -> Bool {
+        guard let lock = cachedLock() else { return false }
+        let resolved = lock.resolve([name])
+        return resolved.missing.isEmpty && resolved.packages.allSatisfy { isCached($0.fileName) }
+    }
+
+    /// Downloads packages and their dependencies (and the core runtime) for offline use.
+    func prefetchPackages(_ names: [String], progress: @Sendable (Double) -> Void) async throws {
+        try await prefetchCore { progress($0 * 0.3) }
+        let resolved = try await lock().resolve(names)
+        if let unknown = resolved.missing.first {
+            throw URLError(.fileDoesNotExist, userInfo: [NSLocalizedDescriptionKey: "Pyodide has no package named \(unknown)."])
+        }
+        for (i, package) in resolved.packages.enumerated() {
+            _ = try await data(for: package.fileName)
+            progress(0.3 + 0.7 * Double(i + 1) / Double(resolved.packages.count))
+        }
+    }
+
+    /// Removes cached package files, keeping the core runtime.
+    func removePackages() throws {
+        let fm = FileManager.default
+        for item in try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+        where !Self.pyodideCore.contains(item.lastPathComponent) {
+            try fm.removeItem(at: item)
+        }
+    }
+
     func clear() throws {
         let fm = FileManager.default
         for item in try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
             try fm.removeItem(at: item)
         }
+        lockCache = nil
     }
 
     nonisolated func cachedSizeBytes() -> Int64 {

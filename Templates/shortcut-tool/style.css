@@ -1,0 +1,31 @@
+:root {
+  color-scheme: light dark;
+  --accent: #c2410c;
+  --line: color-mix(in srgb, CanvasText 15%, Canvas);
+  font-family: -apple-system, system-ui, sans-serif;
+}
+body { margin: 0; padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); background: Canvas; color: CanvasText; }
+main { max-width: 34rem; margin: 1.5rem auto; display: grid; gap: 0.4rem; }
+h1 { margin: 0; }
+.hint { color: color-mix(in srgb, CanvasText 60%, Canvas); margin-top: 0; }
+label { font-weight: 600; margin-top: 0.6rem; }
+select, textarea {
+  font: inherit;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+}
+textarea { font-family: ui-monospace, Menlo, monospace; font-size: 0.9rem; }
+.row { display: flex; gap: 8px; margin-top: 0.6rem; }
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.7rem 1.2rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: white;
+}
+button.ghost { background: transparent; color: var(--accent); }

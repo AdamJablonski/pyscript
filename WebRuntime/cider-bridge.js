@@ -98,11 +98,18 @@
       document.head.appendChild(s);
     });
 
+  const info = (message) => post({ type: "console", level: "info", message });
+  // Pyodide reports "Loading numpy, pandas" / "Loaded numpy, pandas"; show the first, skip the rest.
+  const packageMessage = (msg) => {
+    if (/^Loading /.test(msg)) info(msg.replace(/^Loading /, "Loading Python packages: ") + "…");
+    else if (/error|fail/i.test(msg)) post({ type: "console", level: "warn", message: msg });
+  };
+
   /** Loads Pyodide once. Options: {packages: ["numpy", ...]} */
   const python = async (options = {}) => {
     if (!pyodidePromise) {
       pyodidePromise = (async () => {
-        post({ type: "console", level: "info", message: "Starting Python…" });
+        info("Starting Python…");
         if (!window.loadPyodide) await loadScript(PYODIDE_URL + "pyodide.js");
         const py = await window.loadPyodide({
           indexURL: PYODIDE_URL,
@@ -113,15 +120,81 @@
       })();
     }
     const py = await pyodidePromise;
-    if (options.packages && options.packages.length) await py.loadPackage(options.packages);
+    if (options.packages && options.packages.length) {
+      await py.loadPackage(options.packages, { messageCallback: packageMessage });
+    }
     return py;
+  };
+
+  /** Installs packages: Pyodide's own builds when available, otherwise pure-Python wheels from PyPI. */
+  const pip = async (...names) => {
+    const list = names.flat().map((n) => String(n).trim()).filter(Boolean);
+    if (!list.length) return;
+    const py = await python({ packages: ["micropip"] });
+    info(`Installing ${list.join(", ")}…`);
+    const micropip = py.pyimport("micropip");
+    try {
+      await micropip.install(list);
+    } finally {
+      micropip.destroy();
+    }
+  };
+
+  // ---- Project modules: `import helpers` loads helpers.py from the project ----
+  let stdlibNames = null;
+  const written = new Set();
+  const moduleNames = (code) => {
+    const names = new Set();
+    for (const m of code.matchAll(/^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import|import[ \t]+([^\n#]+))/gm)) {
+      if (m[1]) {
+        if (!m[1].startsWith(".")) names.add(m[1]);
+      } else {
+        for (const part of m[2].split(",")) {
+          const name = part.trim().split(/\s+/)[0];
+          if (/^[\w.]+$/.test(name)) names.add(name);
+        }
+      }
+    }
+    return [...names];
+  };
+  const fetchText = async (path) => {
+    try {
+      const res = await fetch(path);
+      return res.ok ? await res.text() : null;
+    } catch (_) {
+      return null;
+    }
+  };
+  /** Copies project .py files that the code imports into Python's working folder, recursively. */
+  const syncProjectModules = async (py, code) => {
+    if (!stdlibNames) stdlibNames = new Set(py.runPython("import sys; list(sys.stdlib_module_names)").toJs());
+    for (const dotted of moduleNames(code)) {
+      const parts = dotted.split(".");
+      if (stdlibNames.has(parts[0]) || parts[0] === "js" || parts[0] === "pyodide" || parts[0] === "micropip") continue;
+      // a.b.c → a/__init__.py, a/b/__init__.py, a/b/c.py (or a/b/c/__init__.py)
+      for (let i = 1; i <= parts.length; i++) {
+        const base = parts.slice(0, i).join("/");
+        for (const path of [`${base}.py`, `${base}/__init__.py`]) {
+          if (written.has(path)) continue;
+          written.add(path);
+          const text = await fetchText(path);
+          if (text === null) continue;
+          const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+          if (dir) py.FS.mkdirTree(dir);
+          py.FS.writeFile(path, text);
+          await syncProjectModules(py, text);
+        }
+      }
+    }
   };
 
   /** Runs Python source, loading imported packages first. Returns the last expression's value. */
   const runPython = async (code, { filename = "<cider>", globals } = {}) => {
     const py = await python();
     try {
-      await py.loadPackagesFromImports(code);
+      await syncProjectModules(py, code);
+      py.runPython("import importlib; importlib.invalidate_caches()");
+      await py.loadPackagesFromImports(code, { messageCallback: packageMessage });
       return await py.runPythonAsync(code, { filename, globals });
     } catch (err) {
       reportPythonError(err, filename);
@@ -129,8 +202,24 @@
     }
   };
 
+  /** requirements.txt next to index.html: one package per line (PyPI names; # comments allowed). */
+  const installRequirements = async () => {
+    const text = await fetchText("requirements.txt");
+    if (!text) return;
+    const names = text
+      .split("\n")
+      .map((line) => line.replace(/#.*/, "").trim())
+      .filter((line) => line && !line.startsWith("-"));
+    try {
+      await pip(names);
+    } catch (err) {
+      reportPythonError(err, "requirements.txt");
+    }
+  };
+
   const runPythonScripts = async () => {
     const scripts = [...document.querySelectorAll('script[type="text/python"], script[type="py"], script[type="mpy"]')];
+    await installRequirements();
     for (const script of scripts) {
       const src = script.getAttribute("src");
       let code = script.textContent;
@@ -150,6 +239,7 @@
         /* reported */
       }
     }
+    document.dispatchEvent(new CustomEvent("cider:python-ready"));
   };
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -169,6 +259,8 @@
     },
     python,
     runPython,
+    /** Installs Python packages (Pyodide builds or pure-Python wheels from PyPI). */
+    pip,
     files: Object.freeze({
       read: (path) => call("files.read", { path }),
       write: (path, text) => call("files.write", { path, text: String(text) }),
@@ -188,6 +280,7 @@
     runShortcut: (name, input) => call("runShortcut", { name: String(name), input: input == null ? null : String(input) }),
     /** Input and output when the app runs from a Shortcuts action. */
     shortcut: Object.freeze({
+      /** The input text when run from a Shortcuts action ("" if none), otherwise null. */
       input: () => call("shortcut.input"),
       output: (value) =>
         call("shortcut.output", { value: typeof value === "string" ? value : JSON.stringify(value) }),

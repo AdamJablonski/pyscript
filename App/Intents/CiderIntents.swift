@@ -52,14 +52,22 @@ enum SpotlightIndexer {
     }
 }
 
-enum TemplateChoice: String, AppEnum {
+enum TemplateChoice: String, AppEnum, CaseIterable {
     case html = "html-app"
     case python = "py-app"
+    case todo = "todo-pwa"
+    case game = "canvas-game"
+    case data = "py-data"
+    case shortcutTool = "shortcut-tool"
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Template"
     static var caseDisplayRepresentations: [TemplateChoice: DisplayRepresentation] = [
         .html: "HTML / JavaScript app",
         .python: "Python app",
+        .todo: "To-do list",
+        .game: "Canvas game",
+        .data: "Python data & charts",
+        .shortcutTool: "Shortcuts tool",
     ]
 }
 

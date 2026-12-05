@@ -1,0 +1,16 @@
+:root {
+  color-scheme: light dark;
+  --accent: #c2410c;
+  --line: color-mix(in srgb, CanvasText 12%, Canvas);
+  font-family: -apple-system, system-ui, sans-serif;
+}
+body { margin: 0; padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); background: Canvas; color: CanvasText; }
+main { max-width: 40rem; margin: 1.5rem auto; }
+#status { color: color-mix(in srgb, CanvasText 60%, Canvas); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 8px; margin: 1rem 0; }
+.card { border: 1px solid var(--line); border-radius: 12px; padding: 0.7rem; }
+.card b { display: block; font-size: 1.5rem; color: var(--accent); }
+#chart { width: 100%; height: auto; border-radius: 12px; background: white; }
+table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 0.4rem; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }

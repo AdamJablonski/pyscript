@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#c2410c">
+  <title>To-do</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>To-do</h1>
+      <button id="share" class="ghost" aria-label="Share list">Share</button>
+    </header>
+    <form id="add">
+      <input id="text" placeholder="Add a task" autocomplete="off" enterkeyhint="done" aria-label="New task">
+      <button type="submit">Add</button>
+    </form>
+    <ul id="list" aria-live="polite"></ul>
+    <footer>
+      <span id="count"></span>
+      <button id="clear" class="ghost">Clear done</button>
+    </footer>
+  </main>
+  <!-- Export → Web app (PWA) to install this on your Home Screen; it works offline. -->
+  <script src="app.js" type="module"></script>
+</body>
+</html>

@@ -67,6 +67,8 @@ struct PythonSettingsView: View {
     @State private var sizeBytes = RuntimeStore.shared.cachedSizeBytes()
     @State private var progress: Double?
     @State private var errorMessage: String?
+    @State private var packageProgress: [String: Double] = [:]
+    @State private var availablePackages: Set<String> = []
 
     var body: some View {
         Form {
@@ -91,7 +93,41 @@ struct PythonSettingsView: View {
             } footer: {
                 Text("Python apps run with Pyodide (MPL-2.0), downloaded unmodified from the official CDN. Packages such as numpy download the first time an app imports them and are kept for offline use.")
             }
+
+            Section {
+                ForEach(RuntimeStore.offlinePackages, id: \.name) { package in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(package.title)
+                            Text("about \(package.approxMB) MB with dependencies").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if let value = packageProgress[package.name] {
+                            ProgressView(value: value).frame(width: 80)
+                        } else if availablePackages.contains(package.name) {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                .accessibilityLabel("Downloaded")
+                        } else {
+                            Button("Download") { Task { await downloadPackage(package.name) } }
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                }
+                if !availablePackages.isEmpty {
+                    Button("Delete downloaded packages", role: .destructive) {
+                        Task {
+                            try? await RuntimeStore.shared.removePackages()
+                            refresh()
+                        }
+                    }
+                }
+            } header: {
+                Text("Packages for offline use")
+            } footer: {
+                Text("Apps can list packages in requirements.txt (one per line). Packages Pyodide builds are kept offline; pure-Python packages from PyPI, or .whl files in the project, install with micropip and need a connection unless the .whl is in the project. Downloads are checked against Pyodide's published SHA-256 checksums.")
+            }
         }
+        .onAppear(perform: refresh)
         .navigationTitle("Python")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -99,6 +135,21 @@ struct PythonSettingsView: View {
     private func refresh() {
         available = RuntimeStore.shared.isCoreAvailable
         sizeBytes = RuntimeStore.shared.cachedSizeBytes()
+        availablePackages = Set(RuntimeStore.offlinePackages.map(\.name).filter { RuntimeStore.shared.isPackageAvailable($0) })
+    }
+
+    private func downloadPackage(_ name: String) async {
+        packageProgress[name] = 0
+        errorMessage = nil
+        do {
+            try await RuntimeStore.shared.prefetchPackages([name]) { value in
+                Task { @MainActor in packageProgress[name] = value }
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        packageProgress[name] = nil
+        refresh()
     }
 
     private func download() async {

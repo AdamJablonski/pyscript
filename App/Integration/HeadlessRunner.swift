@@ -81,7 +81,7 @@ final class HeadlessRunner: NSObject, WKScriptMessageHandler, WKNavigationDelega
 
     private func load(root: URL, input: String?) async throws {
         let api = RunnerAPI(projectRoot: root)
-        api.shortcutInput = input
+        api.shortcutInput = input ?? ""   // non-nil marks "running from Shortcuts"
         api.onShortcutOutput = { [weak self] value in
             self?.output = value
             self?.finished?.resume()

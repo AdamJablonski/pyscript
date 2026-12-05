@@ -1,0 +1,56 @@
+:root {
+  color-scheme: light dark;
+  --accent: #c2410c;
+  --muted: color-mix(in srgb, CanvasText 55%, Canvas);
+  --line: color-mix(in srgb, CanvasText 12%, Canvas);
+  font-family: -apple-system, system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+  background: Canvas;
+  color: CanvasText;
+}
+
+main { max-width: 32rem; margin: 1.5rem auto; }
+header, footer, form { display: flex; gap: 8px; align-items: center; }
+header { justify-content: space-between; }
+h1 { margin: 0 0 1rem; }
+
+input {
+  flex: 1;
+  font: inherit;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.7rem 1.1rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: white;
+}
+button.ghost { background: transparent; color: var(--accent); padding: 0.5rem; }
+button:active { transform: scale(0.97); }
+
+ul { list-style: none; padding: 0; margin: 1rem 0; }
+li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--line);
+}
+li label { flex: 1; display: flex; gap: 12px; align-items: center; }
+li input[type="checkbox"] { flex: none; width: 1.4rem; height: 1.4rem; accent-color: var(--accent); }
+li.done span { text-decoration: line-through; color: var(--muted); }
+li .delete { color: var(--muted); }
+footer { justify-content: space-between; color: var(--muted); font-size: 0.9rem; }
+.empty { color: var(--muted); text-align: center; padding: 2rem 0; border: 0; }

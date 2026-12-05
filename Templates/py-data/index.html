@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Python data</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Commute log</h1>
+    <p id="status">Starting Python and loading pandas and matplotlib… (the first run downloads them)</p>
+    <section id="summary" class="cards"></section>
+    <img id="chart" alt="Chart of commute minutes per day" hidden>
+    <div id="table"></div>
+  </main>
+  <!-- main.py imports stats.py from this project; packages load automatically from imports. -->
+  <script type="text/python" src="main.py"></script>
+</body>
+</html>
