@@ -23,7 +23,7 @@ final class ProjectStoreTests: XCTestCase {
 
     func testBridgeScriptIsBundled() {
         XCTAssertFalse(RunnerWebView.bridgeScript.isEmpty)
-        XCTAssertTrue(RunnerWebView.bridgeScript.contains("messageHandlers.cider"))
+        XCTAssertTrue(RunnerWebView.bridgeScript.contains("handlers.cider.postMessage"))
     }
 
     func testCreateListAndDelete() throws {

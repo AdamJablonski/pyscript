@@ -50,7 +50,8 @@ final class EditBlockTests: XCTestCase {
         ]
         let plan = EditApplier.plan(blocks) { files[$0] }
         XCTAssertEqual(plan.changes.map(\.path), ["app.js", "new.js"])
-        XCTAssertEqual(plan.changes[0].after, "function a() {\n    return 3;\n}\n")
+        // Whitespace-tolerant match: lines are re-indented relative to the first matched line.
+        XCTAssertEqual(plan.changes[0].after, "function a() {\n  return 3;\n}\n")
         XCTAssertNil(plan.changes[1].before)
         XCTAssertEqual(plan.changes[1].after, "export {}\n")
         XCTAssertEqual(plan.failures.count, 2)
