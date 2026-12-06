@@ -25,7 +25,10 @@ the Shortcuts app.
 - **AI assistant**: on-device models through MLX (Qwen3-4B by default, or Phi-4-mini,
   Qwen3-1.7B, Qwen2.5-Coder-3B or -1.5B), Apple Intelligence on iOS 26, or your own
   OpenAI-compatible or Anthropic API key. It proposes edits as diffs that you
-  apply or undo, and a "Fix" button sends runtime errors back to it.
+  apply or undo, and a "Fix" button sends runtime errors back to it. With tools
+  (on by default for cloud models), it lists, reads and searches files, stages edits,
+  and runs the project or JavaScript/Python snippets to check its work before you
+  review the result.
 - **Git**: clone, commit, push, pull, branches and diffs; sign in to GitHub with a
   one-time code or use a personal access token (isomorphic-git; no native libraries).
 - **Shortcuts and Siri**: run a project or a JS/Python snippet in the background and

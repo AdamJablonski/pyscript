@@ -3,6 +3,8 @@ import Foundation
 struct GenerationOptions: Sendable {
     var maxTokens = 1_500
     var temperature: Float = 0.2
+    /// Generation stops before any of these (cloud models; the tool loop also stops by itself).
+    var stop: [String] = []
 }
 
 /// A language model backend. Implementations stream text chunks.

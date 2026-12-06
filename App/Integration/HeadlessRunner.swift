@@ -27,7 +27,7 @@ final class HeadlessRunner: NSObject, WKScriptMessageHandler, WKNavigationDelega
 
     /// Runs `index.html` of a project and waits for `cider.shortcut.output()` or the timeout.
     func runProject(at root: URL, input: String?, timeout: Duration = defaultTimeout) async throws -> String {
-        try await load(root: root, input: input)
+        try await load(root: root, shortcutInput: input ?? "")
         if output == nil {
             await waitForOutput(timeout: timeout)
         }
@@ -35,10 +35,26 @@ final class HeadlessRunner: NSObject, WKScriptMessageHandler, WKNavigationDelega
         return try result()
     }
 
+    /// What a project printed while it ran: for the assistant's `run_project` tool.
+    struct RunReport: Equatable, Sendable {
+        var output: String?
+        var logs: [String]
+        var errors: [String]
+    }
+
+    /// Loads a project, lets it run for `duration` (or until it calls `cider.shortcut.output`),
+    /// and returns everything it logged, including errors.
+    func runProjectReport(at root: URL, duration: Duration = .seconds(5)) async throws -> RunReport {
+        try await load(root: root, shortcutInput: nil)
+        if output == nil { await waitForOutput(timeout: duration) }
+        tearDown()
+        return RunReport(output: output, logs: logs, errors: errors)
+    }
+
     /// Evaluates JavaScript (async allowed; `return` the result) in an empty page.
     func runJavaScript(_ code: String, input: String?, timeout: Duration = defaultTimeout) async throws -> String {
         let root = try Self.scratchFolder()
-        try await load(root: root, input: input)
+        try await load(root: root, shortcutInput: input ?? "")
         let value = try await evaluate(code, timeout: timeout)
         tearDown()
         if let output { return output }
@@ -57,7 +73,7 @@ final class HeadlessRunner: NSObject, WKScriptMessageHandler, WKNavigationDelega
         return typeof r === "string" ? r : JSON.stringify(r);
         """
         let root = try Self.scratchFolder()
-        try await load(root: root, input: input)
+        try await load(root: root, shortcutInput: input ?? "")
         let value = try await evaluate(script, arguments: ["code": code], timeout: timeout)
         tearDown()
         if let output { return output }
@@ -79,9 +95,10 @@ final class HeadlessRunner: NSObject, WKScriptMessageHandler, WKNavigationDelega
         return folder
     }
 
-    private func load(root: URL, input: String?) async throws {
+    /// `shortcutInput` non-nil marks "running from Shortcuts" (`cider.shortcut.input()` returns it).
+    private func load(root: URL, shortcutInput: String?) async throws {
         let api = RunnerAPI(projectRoot: root)
-        api.shortcutInput = input ?? ""   // non-nil marks "running from Shortcuts"
+        api.shortcutInput = shortcutInput
         api.onShortcutOutput = { [weak self] value in
             self?.output = value
             self?.finished?.resume()

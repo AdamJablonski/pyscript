@@ -7,6 +7,7 @@ struct AssistantView: View {
     @ObservedObject private var models = ModelManager.shared
     @State private var input = ""
     @State private var showingSettings = false
+    @AppStorage(AgentMode.defaultsKey) private var toolMode = AgentMode.auto.rawValue
     @FocusState private var inputFocused: Bool
 
     var body: some View {
@@ -76,7 +77,8 @@ struct AssistantView: View {
                 Button { showingSettings = true } label: {
                     VStack(spacing: 0) {
                         Text("Assistant").font(.headline)
-                        Text(models.currentName).font(.caption2).foregroundStyle(.secondary)
+                        Text(models.currentName + (toolsOn ? " · tools" : ""))
+                            .font(.caption2).foregroundStyle(.secondary)
                     }
                 }
                 .buttonStyle(.plain)
@@ -88,6 +90,12 @@ struct AssistantView: View {
                 }
                 Menu {
                     Button { showingSettings = true } label: { Label("Model…", systemImage: "cpu") }
+                    Picker(selection: $toolMode) {
+                        ForEach(AgentMode.allCases) { Text($0.title).tag($0.rawValue) }
+                    } label: {
+                        Label("Use tools", systemImage: "wrench.and.screwdriver")
+                    }
+                    .pickerStyle(.menu)
                     Button(role: .destructive) { assistant.clear() } label: { Label("Clear chat", systemImage: "trash") }
                 } label: { Label("More", systemImage: "ellipsis.circle") }
             }
@@ -107,7 +115,9 @@ struct AssistantView: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Describe what to build or change. The assistant proposes edits, and you review them before they're applied.")
+            Text(toolsOn
+                 ? "Describe what to build or change. The assistant can read, search and run your project; you review its edits before they're applied."
+                 : "Describe what to build or change. The assistant proposes edits, and you review them before they're applied.")
                 .font(.callout).foregroundStyle(.secondary)
             ForEach(["Add a dark mode toggle", "Make a to-do list that saves to localStorage", "Explain app.js"], id: \.self) { s in
                 Button(s) { input = s; send() }
@@ -119,6 +129,10 @@ struct AssistantView: View {
                     .buttonStyle(.borderedProminent)
             }
         }
+    }
+
+    private var toolsOn: Bool {
+        (AgentMode(rawValue: toolMode) ?? .auto).usesTools(for: models.choice)
     }
 
     private func send() {
@@ -141,6 +155,18 @@ private struct MessageBubble: View {
     let message: ChatMessage
 
     var body: some View {
+        if case .activity(let isError) = message.kind {
+            Label(message.content, systemImage: isError ? "exclamationmark.triangle" : "wrench.and.screwdriver")
+                .font(.caption)
+                .foregroundStyle(isError ? Color.orange : Color.secondary)
+                .padding(.leading, 4)
+                .accessibilityIdentifier("tool-activity")
+        } else {
+            bubble
+        }
+    }
+
+    private var bubble: some View {
         HStack {
             if message.role == .user { Spacer(minLength: 40) }
             Text(message.role == .assistant ? EditBlockParser.summarizingEdits(message.content) : message.content)

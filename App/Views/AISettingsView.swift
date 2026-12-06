@@ -5,6 +5,7 @@ struct AISettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var apiKey = Keychain.get(RemoteSettings.keychainAccount) ?? ""
     @State private var customRepo = ""
+    @AppStorage(AgentMode.defaultsKey) private var toolMode = AgentMode.auto.rawValue
 
     var body: some View {
         Form {
@@ -31,6 +32,16 @@ struct AISettingsView: View {
                 Text("On-device models")
             } footer: {
                 Text("Models download from Hugging Face and stay on this device. Each has its own license. This device has \(String(format: "%.0f", ModelManager.physicalMemoryGB.rounded())) GB of memory" + memoryNote + "." + (MLXProvider.isSupported ? "" : " Local models need a real iPhone or iPad."))
+            }
+
+            Section {
+                Picker("Use tools", selection: $toolMode) {
+                    ForEach(AgentMode.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+            } header: {
+                Text("Assistant tools")
+            } footer: {
+                Text("With tools, the assistant reads and searches files, proposes edits and runs the project or code snippets to check its work, over several steps. You still review every edit. Automatic uses tools with cloud models only: small on-device models are less reliable at it.")
             }
 
             Section("Built-in") {

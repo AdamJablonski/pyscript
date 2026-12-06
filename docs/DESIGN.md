@@ -92,6 +92,23 @@ examples) under these conditions:
   2. a project file outline;
   3. the open file;
   4. the last runtime errors.
+- Tools (`AgentLoop`, `AgentToolbox`): with a cloud model (or when turned on in
+  Settings → AI → Assistant tools), the model works in several steps. It calls tools
+  with `<tool_call>{"name", "arguments"}</tool_call>`, the format Qwen models are trained
+  on, so one parser serves every provider:
+  - `list_files`, `read_file`, `grep`: reads see the edits made so far in the request;
+  - `edit_file` (a unique match) and `write_file`: edits are staged in memory and
+    become the usual review at the end; nothing is written before Apply, even after Stop;
+  - `run_project` runs a temporary copy of the project with the staged edits for
+    5 seconds and returns its console output and errors; `run_js` and `run_python`
+    run snippets in an empty page.
+
+  Every path goes through `ProjectPaths`, and `.git` is off limits. The loop runs at
+  most 10 rounds (6 on device), at most 6 calls per reply, and shortens old tool
+  output to stay within the context budget. Invented `<tool_response>` text is
+  dropped and is also a stop sequence for cloud models. Tool steps appear in the chat
+  as short lines and are not sent back as history. There is no shell: iOS can't
+  start processes.
 - Auto-fix: runtime errors appear as a "Fix" chip, which runs a model call with the
   error and the file in context.
 - Fallbacks:

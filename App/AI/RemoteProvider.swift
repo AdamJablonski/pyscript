@@ -58,6 +58,7 @@ struct RemoteProvider: LLMProvider {
                 "temperature": options.temperature,
                 "messages": messages.map { ["role": $0.role.rawValue, "content": $0.content] },
             ]
+            if !options.stop.isEmpty { body["stop"] = Array(options.stop.prefix(4)) }
         case .anthropic:
             request = URLRequest(url: baseURL.appendingPathComponent("v1/messages"))
             request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
@@ -71,6 +72,7 @@ struct RemoteProvider: LLMProvider {
                 "system": system,
                 "messages": messages.filter { $0.role != .system }.map { ["role": $0.role.rawValue, "content": $0.content] },
             ]
+            if !options.stop.isEmpty { body["stop_sequences"] = options.stop }
         }
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

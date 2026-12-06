@@ -12,6 +12,20 @@ final class AssistantViewModel: ObservableObject {
 
     var contextBuilder = ContextBuilder.forCurrentDevice
     var providerFactory: @MainActor () -> any LLMProvider = { ModelManager.shared.currentProvider() }
+    /// Whether this request may use tools (read, search, edit, run); see `AgentMode`.
+    var usesTools: @MainActor () -> Bool = { AgentMode.current.usesTools(for: ModelManager.shared.choice) }
+    /// Runs code for the tools (replaced in tests).
+    var codeRunner: @MainActor () -> any AgentCodeRunning = { HeadlessCodeRunner() }
+    /// The loop's settings; on-device models get a smaller budget.
+    var agentLoop: @MainActor () -> AgentLoop = {
+        var loop = AgentLoop()
+        if case .remote = ModelManager.shared.choice { return loop }
+        let profile = DeviceProfile.current
+        loop.budgetChars = profile.contextBudgetChars
+        loop.maxSteps = 6
+        loop.options.maxTokens = 1_500
+        return loop
+    }
 
     private var generation: Task<Void, Never>?
     private var undoStack: [[(path: String, before: String?)]] = []
@@ -21,6 +35,10 @@ final class AssistantViewModel: ObservableObject {
         guard !trimmed.isEmpty, !isGenerating else { return }
         workspace.save()
 
+        if usesTools() {
+            sendWithTools(trimmed, workspace: workspace, errors: errors)
+            return
+        }
         let prompt = contextBuilder.messages(
             request: trimmed, history: messages, files: workspace.files, openFile: workspace.openFile,
             read: { try? workspace.read($0) }, errors: errors)
@@ -43,6 +61,57 @@ final class AssistantViewModel: ObservableObject {
             }
             self?.finish(reply: Self.stripThinking(reply), workspace: workspace)
         }
+    }
+
+    /// The tool loop: the model reads, searches, edits (staged) and runs; staged edits become
+    /// the review at the end.
+    private func sendWithTools(_ request: String, workspace: ProjectWorkspace, errors: [ConsoleEntry]) {
+        let prompt = contextBuilder.agentMessages(
+            request: request, history: messages, files: workspace.files, openFile: workspace.openFile,
+            read: { try? workspace.read($0) }, errors: errors)
+        messages.append(ChatMessage(role: .user, content: request))
+        streamingText = ""
+        isGenerating = true
+        errorMessage = nil
+        let provider = providerFactory()
+        let loop = agentLoop()
+        let toolbox = AgentToolbox(workspace: workspace, maxOutputChars: contextBuilder.maxFileChars)
+        toolbox.runner = codeRunner()
+
+        generation = Task { [weak self] in
+            var text = ""
+            do {
+                let outcome = try await loop.run(provider: provider, messages: prompt, toolbox: toolbox,
+                    onActivity: { result in
+                        self?.streamingText = ""
+                        self?.messages.append(ChatMessage(role: .assistant, content: result.summary,
+                                                          kind: .activity(isError: result.isError)))
+                    },
+                    onText: { self?.streamingText = $0 })
+                text = outcome.text
+                if outcome.stoppedAtLimit {
+                    text += (text.isEmpty ? "" : "\n\n") + "(Stopped after \(outcome.steps) tool rounds.)"
+                }
+            } catch is CancellationError {
+            } catch {
+                self?.errorMessage = error.localizedDescription
+            }
+            self?.finishTools(reply: text, toolbox: toolbox, workspace: workspace)
+        }
+    }
+
+    private func finishTools(reply: String, toolbox: AgentToolbox, workspace: ProjectWorkspace) {
+        isGenerating = false
+        streamingText = ""
+        generation = nil
+        if !reply.isEmpty { messages.append(ChatMessage(role: .assistant, content: reply)) }
+        // Staged edits (also after Stop), or SEARCH/REPLACE blocks if the model wrote those instead.
+        var plan = toolbox.plan()
+        if plan.isEmpty {
+            let blocks = EditBlockParser.parse(reply)
+            if !blocks.isEmpty { plan = EditApplier.plan(blocks) { try? workspace.read($0) } }
+        }
+        if !plan.isEmpty || !plan.failures.isEmpty { pendingPlan = plan }
     }
 
     private func finish(reply: String, workspace: ProjectWorkspace) {

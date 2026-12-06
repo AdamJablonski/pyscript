@@ -2,9 +2,14 @@ import Foundation
 
 struct ChatMessage: Identifiable, Equatable, Codable {
     enum Role: String, Codable { case system, user, assistant }
+    /// `.activity` lines ("Read app.js") are shown in the chat but never sent to the model.
+    enum Kind: Equatable { case message, activity(isError: Bool) }
     var id = UUID()
     var role: Role
     var content: String
+    var kind: Kind = .message
+
+    private enum CodingKeys: String, CodingKey { case id, role, content }
 }
 
 /// Builds the prompt for coding requests within a small model's context budget.
@@ -81,7 +86,7 @@ struct ContextBuilder {
         // Keep recent history within what's left.
         var historyBudget = max(0, budget)
         var kept: [ChatMessage] = []
-        for message in history.reversed() where message.role != .system {
+        for message in history.reversed() where message.role != .system && message.kind == .message {
             guard message.content.count <= historyBudget else { break }
             historyBudget -= message.content.count
             kept.insert(message, at: 0)

@@ -96,5 +96,7 @@ more than one. Each phase ends with a green CI run and a push to the `cider` bra
   pairs wrap the selection
 - [x] Distraction-free focus mode (no toolbars, gutters or status bar; prose styling for
   Markdown; word count) and a Notes template
+- [x] Assistant tools: list_files, read_file, grep, edit_file, write_file (staged for
+  review), run_project, run_js, run_python, in a loop (Settings → AI → Assistant tools)
 - [x] GitHub sign-in with the device flow (needs an OAuth app client ID; the token
   is only sent to github.com); pasting a token still works
