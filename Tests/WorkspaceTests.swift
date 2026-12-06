@@ -88,6 +88,23 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: format?.path ?? ""))
     }
 
+    func testWordCountIgnoresMarkdownMarkers() {
+        XCTAssertEqual(ProjectWorkspace.wordCount(""), 0)
+        XCTAssertEqual(ProjectWorkspace.wordCount("# Notes\n\n- [ ] Buy **milk** -- don't forget!"), 5)
+        XCTAssertEqual(ProjectWorkspace.wordCount("one\ttwo\nthree   four"), 4)
+        XCTAssertEqual(ProjectWorkspace.wordCount("Zażółć gęślą jaźń 2026"), 4)
+        XCTAssertEqual(ProjectWorkspace.wordCount("--- * > ``` |"), 0)
+    }
+
+    func testNotesProjectOpensOnItsNotes() throws {
+        let template = try XCTUnwrap(ProjectTemplate.all.first { $0.id == "notes" })
+        let ws = ProjectWorkspace(project: try store.create(name: "n", template: template))
+        XCTAssertEqual(ws.openFile, "notes.md")
+        XCTAssertTrue(ws.files.contains("index.html"), "Run needs an entry point")
+        // Other projects still open on index.html.
+        XCTAssertEqual(ProjectWorkspace(project: try store.create(name: "h")).openFile, "index.html")
+    }
+
     func testFormattableFiles() {
         for name in ["app.js", "index.html", "style.css", "data.json", "README.md", "main.py", "x.tsx"] {
             XCTAssertTrue(CodeEditorView.canFormat(name), name)

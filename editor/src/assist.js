@@ -117,7 +117,11 @@ export function snippetSource(snippets) {
 
 // ---------- Key row per language ----------
 
-const PAIRS = { "()": ["(", ")"], "[]": ["[", "]"], "{}": ["{", "}"], '""': ['"', '"'], "''": ["'", "'"], "``": ["`", "`"], "<>": ["<", ">"] };
+const PAIRS = {
+  "()": ["(", ")"], "[]": ["[", "]"], "{}": ["{", "}"], '""': ['"', '"'], "''": ["'", "'"], "``": ["`", "`"], "<>": ["<", ">"],
+  // Markdown: bold, italic (the "__" key inserts _…_), link.
+  "**": ["**", "**"], "__": ["_", "_"], "[]()": ["[", "]()"],
+};
 
 export function keysFor(fileName = "") {
   const ext = fileName.split(".").pop().toLowerCase();
@@ -131,6 +135,10 @@ export function keysFor(fileName = "") {
       return ["<>", "</", "=", '""', "/", "!", "-", "{}", "()", ";", ":", "'", "#", "."];
     case "css":
       return ["{}", ":", ";", "#", ".", "-", "()", "%", '""', ",", "*", ">"];
+    case "md":
+    case "markdown":
+    case "txt":
+      return ["#", "- ", "- [ ] ", "**", "__", "``", "> ", "[]()", "1. ", "---", ":", "!", "?"];
     case "json":
     case "webmanifest":
       return ['""', ":", ",", "{}", "[]", "true", "false", "null"];

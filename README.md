@@ -16,6 +16,8 @@ the Shortcuts app.
   `cider.*` API and project file names, Python and HTML snippets, Prettier formatting,
   and a key row for the iOS keyboard that fits the file's language; file tree;
   autosave; Code / Split / Run layouts.
+- **Focus mode** (More → Focus mode, ⇧⌘F): only the text, in a centred column with a
+  reading font for Markdown, a word count and Markdown keys; ✕ or Esc leaves it.
 - **Runner**: projects run in a WKWebView from `cider://app/`, with a console and
   errors that jump to the line in the editor.
 - **Python**: Pyodide (CPython 3.14 for WebAssembly) is downloaded once on first use
@@ -116,7 +118,8 @@ cider.haptic("light")
 
 New projects can start from: HTML/JS app, Python app, To-do list (offline, installable
 as a web app), Canvas game, Python data & charts (pandas + matplotlib), and Shortcuts
-tool (a text tool that runs as a Shortcuts action).
+tool (a text tool that runs as a Shortcuts action), and Notes (Markdown notes; Run shows
+them as pages with tickable checklists).
 
 ### From Shortcuts
 

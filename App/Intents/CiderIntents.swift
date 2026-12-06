@@ -59,6 +59,7 @@ enum TemplateChoice: String, AppEnum, CaseIterable {
     case game = "canvas-game"
     case data = "py-data"
     case shortcutTool = "shortcut-tool"
+    case notes = "notes"
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Template"
     static var caseDisplayRepresentations: [TemplateChoice: DisplayRepresentation] = [
@@ -68,6 +69,7 @@ enum TemplateChoice: String, AppEnum, CaseIterable {
         .game: "Canvas game",
         .data: "Python data & charts",
         .shortcutTool: "Shortcuts tool",
+        .notes: "Notes",
     ]
 }
 

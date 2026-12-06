@@ -34,6 +34,7 @@ enum UITestSupport {
         ("Commute Log", "py-data"),
         ("Text Tool", "shortcut-tool"),
         ("Hello Python", "py-app"),
+        ("Notes", "notes"),
     ]
 
     /// Replaces all projects with the demo projects and selects the scripted mock model.

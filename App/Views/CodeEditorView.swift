@@ -17,6 +17,8 @@ struct CodeEditorView: UIViewRepresentable {
     /// A new value formats the open document.
     var formatRequest: UUID?
     var onFormatError: (String) -> Void = { _ in }
+    /// Distraction-free writing: no gutters, a centred column, Markdown keys.
+    var focusMode = false
 
     /// Files the editor can format (Prettier, or tidying for Python). Matches format.js.
     nonisolated static let formattableExtensions: Set<String> = [
@@ -52,7 +54,8 @@ struct CodeEditorView: UIViewRepresentable {
         c.text = $text
         c.onFormatError = onFormatError
         c.sync(text: text, fileName: fileName ?? "", documentVersion: documentVersion,
-               jump: jumpRequest, fontSize: fontSize, projectFiles: projectFiles, format: formatRequest)
+               jump: jumpRequest, fontSize: fontSize, projectFiles: projectFiles, format: formatRequest,
+               focus: focusMode)
     }
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
@@ -71,11 +74,12 @@ struct CodeEditorView: UIViewRepresentable {
         private var lastJump: UUID?
         private var lastFontSize: Double?
         private var lastProjectFiles: [String]?
+        private var lastFocus: Bool?
         /// The first format request seen is the one already handled (or none), not a new one.
         private var lastFormat: UUID??
         private var pending: (text: String, fileName: String, version: Int,
                               jump: ProjectWorkspace.JumpRequest?, fontSize: Double,
-                              projectFiles: [String], format: UUID?)?
+                              projectFiles: [String], format: UUID?, focus: Bool)?
 
         init(text: Binding<String>) {
             self.text = text
@@ -83,11 +87,15 @@ struct CodeEditorView: UIViewRepresentable {
 
         func sync(text: String, fileName: String, documentVersion: Int,
                   jump: ProjectWorkspace.JumpRequest?, fontSize: Double,
-                  projectFiles: [String] = [], format: UUID? = nil) {
+                  projectFiles: [String] = [], format: UUID? = nil, focus: Bool = false) {
             if lastFormat == nil { lastFormat = .some(format) }
             guard isReady else {
-                pending = (text, fileName, documentVersion, jump, fontSize, projectFiles, format)
+                pending = (text, fileName, documentVersion, jump, fontSize, projectFiles, format, focus)
                 return
+            }
+            if lastFocus != focus {
+                lastFocus = focus
+                call("ciderEditor.setFocus(on)", ["on": focus])
             }
             if lastProjectFiles != projectFiles {
                 lastProjectFiles = projectFiles
@@ -132,7 +140,7 @@ struct CodeEditorView: UIViewRepresentable {
                 if let p = pending {
                     pending = nil
                     sync(text: p.text, fileName: p.fileName, documentVersion: p.version, jump: p.jump,
-                         fontSize: p.fontSize, projectFiles: p.projectFiles, format: p.format)
+                         fontSize: p.fontSize, projectFiles: p.projectFiles, format: p.format, focus: p.focus)
                 }
             case "change":
                 guard let newText = body["text"] as? String else { return }

@@ -45,11 +45,31 @@ final class ProjectWorkspace: ObservableObject {
     init(project: Project) {
         self.project = project
         reloadFiles()
-        if let first = files.first(where: { $0 == "index.html" })
+        // A notes project opens on its notes, other projects on their entry point.
+        if let first = files.first(where: { $0 == "notes.md" })
+            ?? files.first(where: { $0 == "index.html" })
             ?? files.first(where: { $0 == "main.py" })
             ?? files.first(where: Self.isEditable) {
             open(first)
         }
+    }
+
+    /// Words in `text` for the focus-mode counter: runs of letters or digits, so Markdown
+    /// markers such as "#", "-" or "**" are not counted.
+    nonisolated static func wordCount(_ text: String) -> Int {
+        var count = 0
+        var inWord = false
+        for scalar in text.unicodeScalars {
+            if CharacterSet.alphanumerics.contains(scalar) {
+                if !inWord { count += 1 }
+                inWord = true
+            } else if inWord && (scalar == "'" || scalar == "’") {
+                continue   // "don't" is one word
+            } else {
+                inWord = false
+            }
+        }
+        return count
     }
 
     // MARK: Listing

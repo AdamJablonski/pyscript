@@ -25,6 +25,8 @@ struct ProjectTemplate: Identifiable, Hashable {
                         summary: "pandas and matplotlib on a CSV file.", systemImage: "chart.bar.xaxis"),
         ProjectTemplate(id: "shortcut-tool", title: "Shortcuts tool",
                         summary: "A text tool you can run from the Shortcuts app.", systemImage: "square.2.layers.3d"),
+        ProjectTemplate(id: "notes", title: "Notes",
+                        summary: "Markdown notes for focus mode; Run shows them as pages.", systemImage: "note.text"),
     ]
 }
 

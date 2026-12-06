@@ -169,6 +169,22 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    func test08FocusMode() {
+        openProject("Notes")
+        XCTAssertTrue(waitForWebText("Notes", timeout: 15), "the note did not load")
+        tap(app.buttons["more-button"].firstMatch)
+        tap(app.buttons["Focus mode"].firstMatch, timeout: 5)
+        // Only the text and a faint word count remain.
+        XCTAssertTrue(app.descendants(matching: .any)["focus-word-count"].waitForExistence(timeout: 5),
+                      "focus mode did not open")
+        XCTAssertFalse(app.buttons["run-button"].exists, "the toolbar is still shown")
+        XCTAssertFalse(app.navigationBars.buttons["Projects"].exists)
+        sleep(1)
+        shot("16-focus-mode")
+        tap(app.buttons["focus-exit"].firstMatch)
+        XCTAssertTrue(app.buttons["run-button"].waitForExistence(timeout: 5), "leaving focus mode did not restore the toolbar")
+    }
+
     func test07Git() {
         openProject("Text Tool")
         tap(app.buttons["more-button"].firstMatch)

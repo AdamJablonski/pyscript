@@ -136,6 +136,56 @@ async function main() {
     assert.match((await msgs("formatError")).pop().message, /isn't available/);
   });
 
+  await test("focus mode: no gutters, centred prose, Markdown keys; survives a new document; turns off", async () => {
+    const state = () =>
+      page.evaluate(() => {
+        const gutters = document.querySelector(".cm-gutters");
+        const content = document.querySelector(".cm-content");
+        const h1 = [...document.querySelectorAll(".cm-line")].find((l) => l.textContent.startsWith("# "));
+        return {
+          gutters: gutters ? getComputedStyle(gutters).display : "none",
+          maxWidth: getComputedStyle(content).maxWidth,
+          font: getComputedStyle(content).fontFamily,
+          h1: h1 ? parseFloat(getComputedStyle(h1.querySelector("span") || h1).fontSize) : 0,
+          body: parseFloat(getComputedStyle(content).fontSize),
+          keys: [...document.querySelectorAll("#keybar button")].map((b) => b.textContent),
+        };
+      });
+    await setDoc("# Title\n\nSome text", "notes.md");
+    assert.notEqual((await state()).gutters, "none");
+    await page.evaluate(() => ciderEditor.setFocus(true));
+    let s = await state();
+    assert.equal(s.gutters, "none");
+    assert.notEqual(s.maxWidth, "none");
+    assert.match(s.font, /serif/);
+    assert.ok(s.h1 > s.body * 1.3, `heading ${s.h1}px vs body ${s.body}px`);
+    assert.ok(s.keys.includes("- [ ] ") && s.keys.includes("**"));
+    // A new document keeps focus mode; code files keep a monospaced font.
+    await setDoc("let a = 1;", "app.js");
+    s = await state();
+    assert.equal(s.gutters, "none");
+    assert.doesNotMatch(s.font, /serif/);
+    await page.evaluate(() => ciderEditor.setFocus(false));
+    s = await state();
+    assert.notEqual(s.gutters, "none");
+    assert.equal(s.maxWidth, "none");
+  });
+
+  await test("Markdown keys: bold wraps the selection, list continues on return", async () => {
+    await setDoc("word", "notes.md");
+    await page.click(".cm-content");
+    await page.keyboard.press("Control+a");
+    await page.evaluate(() => (document.getElementById("keybar").hidden = false));
+    await page.click('#keybar button[title="**"]');
+    assert.equal(await doc(), "**word**");
+    await setDoc("- [ ] milk", "notes.md");
+    await page.click(".cm-content");
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("eggs");
+    assert.equal(await doc(), "- [ ] milk\n- [ ] eggs");
+  });
+
   await test("no page errors", async () => assert.deepEqual(errors, []));
   await browser.close();
 }

@@ -29,6 +29,8 @@ jobs:
           git diff --exit-code -- WebRuntime || (echo "::error::Web bundles are out of date. Run 'npm run build' in the package folder and commit." && exit 1)
       - name: Git token host test
         run: node git-bridge/test/auth.test.mjs
+      - name: Notes template renderer test
+        run: node Tests/web/notes.test.mjs
       - name: Editor tests (Chromium)
         run: |
           npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/pw" playwright@1.63.0

@@ -8,7 +8,8 @@ import { EditorState, Compartment, Annotation } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { indentWithTab, undo, redo, indentMore, indentLess, toggleComment, cursorCharLeft, cursorCharRight, cursorLineUp, cursorLineDown } from "@codemirror/commands";
 import { openSearchPanel } from "@codemirror/search";
-import { indentUnit } from "@codemirror/language";
+import { indentUnit, syntaxHighlighting, HighlightStyle } from "@codemirror/language";
+import { tags } from "@lezer/highlight";
 import { html } from "@codemirror/lang-html";
 import { css } from "@codemirror/lang-css";
 import { javascript } from "@codemirror/lang-javascript";
@@ -66,6 +67,7 @@ const language = new Compartment();
 const theme = new Compartment();
 const fontSize = new Compartment();
 const readOnly = new Compartment();
+const focus = new Compartment();
 
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 const themeFor = (dark) => (dark ? oneDark : []);
@@ -86,6 +88,48 @@ const flushChange = () => {
 let currentFontSize = 14;
 let currentReadOnly = false;
 let currentFileName = "";
+let currentFocus = false;
+
+const isProse = (fileName) => /\.(md|markdown|txt)$/i.test(fileName);
+
+/** Larger Markdown headings and softer markup for writing. */
+const proseHighlight = HighlightStyle.define([
+  { tag: tags.heading1, fontSize: "1.6em", fontWeight: "700" },
+  { tag: tags.heading2, fontSize: "1.35em", fontWeight: "700" },
+  { tag: tags.heading3, fontSize: "1.15em", fontWeight: "600" },
+  { tag: [tags.heading4, tags.heading5, tags.heading6], fontWeight: "600" },
+  { tag: tags.strong, fontWeight: "700" },
+  { tag: tags.emphasis, fontStyle: "italic" },
+  { tag: tags.strikethrough, textDecoration: "line-through" },
+  { tag: tags.link, textDecoration: "underline" },
+  { tag: [tags.processingInstruction, tags.meta, tags.contentSeparator], opacity: "0.45" },
+  { tag: tags.monospace, fontFamily: "ui-monospace, Menlo, monospace" },
+]);
+
+/** Distraction-free writing: no gutters or line highlight, a centred column, and the cursor kept
+ *  away from the screen edges. Prose files (Markdown, text) also get a reading font. */
+function focusExtensions(on, fileName) {
+  if (!on) return [];
+  const prose = isProse(fileName);
+  return [
+    EditorView.theme({
+      // "&.cm-editor" raises specificity above the font-size theme's .cm-content rule.
+      "&.cm-editor .cm-gutters": { display: "none" },
+      "&.cm-editor .cm-activeLine": { backgroundColor: "transparent" },
+      "&.cm-editor .cm-content": {
+        maxWidth: "38em",
+        margin: "0 auto",
+        padding: "max(56px, env(safe-area-inset-top)) 22px 45vh",
+        lineHeight: prose ? "1.65" : "1.5",
+        ...(prose ? { fontFamily: "ui-serif, 'New York', Georgia, serif" } : {}),
+      },
+      "&.cm-editor .cm-line": { padding: "0" },
+      "&.cm-focused .cm-matchingBracket": { backgroundColor: "transparent" },
+    }),
+    prose ? syntaxHighlighting(proseHighlight) : [],
+    EditorView.scrollMargins.of((view) => ({ top: 80, bottom: Math.round(view.scrollDOM.clientHeight * 0.35) })),
+  ];
+}
 
 /** Completion sources for a file, on top of the language's own (keywords, local names, HTML tags). */
 function completionsFor(fileName) {
@@ -110,6 +154,7 @@ const buildState = (doc, fileName) =>
       theme.of(themeFor(darkQuery.matches)),
       fontSize.of(fontTheme(currentFontSize)),
       readOnly.of(EditorState.readOnly.of(currentReadOnly)),
+      focus.of(focusExtensions(currentFocus, fileName)),
       EditorView.contentAttributes.of({
         autocapitalize: "off",
         autocorrect: "off",
@@ -300,6 +345,12 @@ window.ciderEditor = {
   setFontSize(px) {
     currentFontSize = px;
     view.dispatch({ effects: fontSize.reconfigure(fontTheme(px)) });
+  },
+  /** Distraction-free mode (see focusExtensions). */
+  setFocus(flag) {
+    currentFocus = !!flag;
+    view.dispatch({ effects: focus.reconfigure(focusExtensions(currentFocus, currentFileName)) });
+    document.body.classList.toggle("focus", currentFocus);
   },
   setReadOnly(flag) {
     currentReadOnly = !!flag;

@@ -20,6 +20,8 @@ struct ProjectWorkspaceView: View {
     @State private var mode: Mode = .code
     @State private var showingFiles = false
     @State private var showingSidebar = true
+    /// Distraction-free writing: only the text, no toolbars, sidebar or status bar.
+    @State private var focusMode = false
 
     init(project: Project) {
         _workspace = StateObject(wrappedValue: ProjectWorkspace(project: project))
@@ -30,7 +32,7 @@ struct ProjectWorkspaceView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            if isWide && showingSidebar && mode != .run {
+            if isWide && showingSidebar && mode != .run && !focusMode {
                 NavigationStack {
                     FileBrowserView(workspace: workspace)
                         .navigationTitle("Files")
@@ -39,11 +41,21 @@ struct ProjectWorkspaceView: View {
                 .frame(width: 260)
                 Divider()
             }
+            // Focus mode keeps the same editor (mode is .code), so the cursor and undo survive.
             content
+                .overlay(alignment: .topTrailing) {
+                    if focusMode {
+                        FocusModeBar(words: ProjectWorkspace.wordCount(workspace.text)) { setFocus(false) }
+                    }
+                }
         }
         .navigationTitle(workspace.project.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
+        .toolbar(focusMode ? .hidden : .automatic, for: .navigationBar)
+        .statusBarHidden(focusMode)
+        .persistentSystemOverlays(focusMode ? .hidden : .automatic)
+        .animation(.easeInOut(duration: 0.25), value: focusMode)
         .modifier(AssistantPresentation(isWide: isWide, isPresented: $showingAssistant) {
             NavigationStack {
                 AssistantView(assistant: assistant, workspace: workspace, session: session)
@@ -123,7 +135,8 @@ struct ProjectWorkspaceView: View {
                        fontSize: fontSize,
                        projectFiles: workspace.files,
                        formatRequest: workspace.formatRequest,
-                       onFormatError: { workspace.lastError = "Couldn't format: \($0)" })
+                       onFormatError: { workspace.lastError = "Couldn't format: \($0)" },
+                       focusMode: focusMode)
             .overlay {
                 if workspace.openFile == nil {
                     ContentUnavailableView("No file open", systemImage: "doc.text",
@@ -158,6 +171,11 @@ struct ProjectWorkspaceView: View {
                         Label("Export", systemImage: "square.and.arrow.up")
                     }
                     Divider()
+                    Button { setFocus(true) } label: {
+                        Label("Focus mode", systemImage: "arrow.up.left.and.arrow.down.right")
+                    }
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
+                    .disabled(workspace.openFile == nil)
                     Button { workspace.formatRequest = UUID() } label: { Label("Format document", systemImage: "text.alignleft") }
                         .disabled(workspace.openFile.map(CodeEditorView.canFormat) != true)
                     Button { fontSize = min(fontSize + 1, 28) } label: { Label("Larger text", systemImage: "textformat.size.larger") }
@@ -200,6 +218,17 @@ struct ProjectWorkspaceView: View {
         }
     }
 
+    private func setFocus(_ on: Bool) {
+        if on {
+            workspace.save()
+            showingAssistant = false
+            showingFiles = false
+            mode = .code
+        }
+        focusMode = on
+        UITestSupport.log("focus \(on)")
+    }
+
     private func fixWithAI() {
         showingAssistant = true
         assistant.send(ContextBuilder.fixRequest(for: session.errors), workspace: workspace, errors: session.errors)
@@ -212,6 +241,34 @@ struct ProjectWorkspaceView: View {
         let file = parts.dropLast(2).joined(separator: ":")
         workspace.jump(toLine: line, in: file.isEmpty ? nil : file)
         if mode == .run { mode = isWide ? .split : .code }
+    }
+}
+
+/// Focus mode's only controls: a word count and a way back, kept faint so they don't distract.
+private struct FocusModeBar: View {
+    let words: Int
+    let exit: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(words == 1 ? "1 word" : "\(words) words")
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("focus-word-count")
+            Button(action: exit) {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.semibold))
+                    .frame(width: 30, height: 30)
+                    .background(.thinMaterial, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.escape, modifiers: [])
+            .accessibilityLabel("Leave focus mode")
+            .accessibilityIdentifier("focus-exit")
+        }
+        .padding(.top, 10)
+        .padding(.trailing, 14)
+        .opacity(0.7)
     }
 }
 
