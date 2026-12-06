@@ -257,9 +257,9 @@ final class AgentToolboxTests: XCTestCase {
 
 @MainActor
 final class AgentLoopTests: XCTestCase {
-    private func toolbox(_ files: [String: String], runner: FakeCodeRunner = FakeCodeRunner()) -> AgentToolbox {
+    private func toolbox(_ files: [String: String]) -> AgentToolbox {
         AgentToolbox(projectRoot: FileManager.default.temporaryDirectory, files: { files.keys.sorted() },
-                     read: { files[$0] }, runner: runner)
+                     read: { files[$0] }, runner: FakeCodeRunner())
     }
 
     func testReadEditThenAnswer() async throws {
