@@ -27,6 +27,19 @@ final class RuntimeTests: XCTestCase {
         XCTAssertEqual(String(decoding: ProjectSchemeHandler.response(forPath: "/sub", in: root).body, as: UTF8.self), "sub")
         XCTAssertEqual(ProjectSchemeHandler.response(forPath: "/missing.js", in: root).statusCode, 404)
         XCTAssertEqual(ProjectSchemeHandler.response(forPath: "/../etc/passwd", in: root).statusCode, 404)
+
+        // Paths as the scheme handler receives them from real URLs, including encoded dots and slashes.
+        try "secret".write(to: root.deletingLastPathComponent().appendingPathComponent("cider-secret-\(root.lastPathComponent)"),
+                           atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent().appendingPathComponent("cider-secret-\(root.lastPathComponent)")) }
+        for raw in ["cider://app/%2e%2e/cider-secret-\(root.lastPathComponent)",
+                    "cider://app/sub/%2E%2E/%2E%2E/cider-secret-\(root.lastPathComponent)",
+                    "cider://app/..%2fcider-secret-\(root.lastPathComponent)"] {
+            let path = try XCTUnwrap(URL(string: raw)).path
+            let response = ProjectSchemeHandler.response(forPath: path, in: root)
+            XCTAssertNotEqual(String(decoding: response.body, as: UTF8.self), "secret", raw)
+            XCTAssertEqual(response.statusCode, 404, raw)
+        }
     }
 
     func testRunSessionHandlesBridgeMessages() {

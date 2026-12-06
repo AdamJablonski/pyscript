@@ -53,14 +53,25 @@ final class ScreenshotTests: XCTestCase {
         return app.webViews.descendants(matching: .any).matching(predicate).firstMatch.waitForExistence(timeout: timeout)
     }
 
+    /// Waits for text anywhere on screen (labels of any element, including rows and buttons).
+    private func waitForText(_ text: String, timeout: TimeInterval) -> Bool {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+            .waitForExistence(timeout: timeout)
+    }
+
     // MARK: Screens
 
     func test01ProjectsAndTemplates() {
-        _ = app.staticTexts["To-do"].waitForExistence(timeout: 10)
+        XCTAssertTrue(app.staticTexts["To-do"].waitForExistence(timeout: 10), "demo projects were not listed")
+        for name in ["Comet Dodge", "Commute Log", "Text Tool", "Hello Python"] {
+            XCTAssertTrue(app.staticTexts[name].exists, "\(name) is not listed")
+        }
         shot("01-projects")
         tap(app.buttons["Add"].firstMatch)
         tap(app.buttons["New project"].firstMatch)
-        _ = app.navigationBars["New project"].waitForExistence(timeout: 5)
+        XCTAssertTrue(app.navigationBars["New project"].waitForExistence(timeout: 5), "New project screen did not open")
+        XCTAssertTrue(app.descendants(matching: .any)["template.todo-pwa"].waitForExistence(timeout: 5),
+                      "templates are not offered")
         shot("02-new-project")
     }
 
@@ -82,6 +93,10 @@ final class ScreenshotTests: XCTestCase {
             dismissKeyboardTip()
             field.typeText("Buy train tickets\n")
             field.typeText("Charge headphones\n")
+            // The app itself must have added the items (its JavaScript ran).
+            XCTAssertTrue(waitForWebText("Charge headphones", timeout: 5), "the to-do app did not add the item")
+        } else {
+            XCTFail("The to-do app did not run")
         }
         sleep(1)
         shot("05-run")
@@ -91,22 +106,28 @@ final class ScreenshotTests: XCTestCase {
         openProject("To-do")
         tap(app.buttons["assistant-button"].firstMatch)
         let input = app.textFields["Ask or describe a change…"].firstMatch
-        if input.waitForExistence(timeout: 10) {
-            input.tap()
-            dismissKeyboardTip()
-            input.typeText("Rename the list for my commute")
-            shot("06-assistant")
-            app.buttons["arrow.up.circle.fill"].firstMatch.tap()
+        guard input.waitForExistence(timeout: 10) else {
+            XCTFail("The assistant did not open")
+            return
         }
-        // The review sheet opens when the reply contains an edit.
-        if app.navigationBars["Review changes"].waitForExistence(timeout: 20) {
-            shot("07-review-diff")
-            tap(app.buttons["Apply"].firstMatch)
-            sleep(1)
-            shot("08-after-apply")
-        } else {
+        input.tap()
+        dismissKeyboardTip()
+        input.typeText("Rename the list for my commute")
+        shot("06-assistant")
+        tap(app.buttons["arrow.up.circle.fill"].firstMatch)
+        // The scripted model always replies with an edit, so the review sheet must open.
+        guard app.navigationBars["Review changes"].waitForExistence(timeout: 20) else {
             shot("07-assistant-reply")
+            XCTFail("The edit was not offered for review")
+            return
         }
+        XCTAssertTrue(waitForText("Train to-do", timeout: 5), "the diff does not show the new line")
+        shot("07-review-diff")
+        tap(app.buttons["Apply"].firstMatch)
+        // The applied edit is in the file: the editor shows the new heading.
+        XCTAssertTrue(waitForWebText("Train to-do", timeout: 10), "the edit was not applied to index.html")
+        sleep(1)
+        shot("08-after-apply")
     }
 
     func test04PythonDataApp() {
@@ -123,6 +144,8 @@ final class ScreenshotTests: XCTestCase {
         openProject("Comet Dodge")
         tap(app.buttons["run-button"].firstMatch)
         if tap(app.webViews.buttons["Play"].firstMatch) {
+            // The Play button belongs to the start screen; it goes away once the game runs.
+            XCTAssertTrue(app.webViews.buttons["Play"].firstMatch.waitForNonExistence(timeout: 5), "the game did not start")
             let start = app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
             start.press(forDuration: 0.1, thenDragTo: app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)))
             sleep(1)
@@ -132,7 +155,7 @@ final class ScreenshotTests: XCTestCase {
 
     func test06Settings() {
         tap(app.buttons["Settings"].firstMatch)
-        _ = app.navigationBars.firstMatch.waitForExistence(timeout: 5)
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Settings did not open")
         shot("11-settings")
         if tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'AI model'")).firstMatch, timeout: 5) {
             sleep(1)
@@ -140,6 +163,7 @@ final class ScreenshotTests: XCTestCase {
             app.navigationBars.buttons.firstMatch.tap()
         }
         if tap(app.buttons["Python"].firstMatch, timeout: 5) {
+            XCTAssertTrue(waitForText("Packages for offline use", timeout: 5), "Python settings are incomplete")
             sleep(1)
             shot("13-python")
         }
@@ -152,11 +176,15 @@ final class ScreenshotTests: XCTestCase {
             sleep(2)
             shot("14-git")
             let initialize = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Create Git repository'")).firstMatch
-            if initialize.waitForExistence(timeout: 5) {
-                initialize.tap()
-                sleep(3)
-                shot("15-git-changes")
+            guard initialize.waitForExistence(timeout: 5) else {
+                XCTFail("Git did not offer to create a repository")
+                return
             }
+            initialize.tap()
+            // A new repository lists the project's files as changes to commit.
+            XCTAssertTrue(waitForText("tool.js", timeout: 10), "the new repository shows no changes")
+            sleep(1)
+            shot("15-git-changes")
         }
     }
 }

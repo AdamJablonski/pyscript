@@ -52,6 +52,62 @@ final class PythonPackagesTests: XCTestCase {
         XCTAssertFalse(store.isPackageAvailable("numpy"))
         XCTAssertTrue(store.isCached("pyodide-lock.json"))
     }
+
+    /// A package whose download doesn't match the lock file's SHA-256 is rejected and not cached;
+    /// a matching one is cached and then served without downloading again.
+    func testDownloadsAreCheckedAgainstTheLockFile() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("CiderChecksum-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let wheel = "numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
+        let good = "real wheel bytes"
+        let lock = lockJSON.replacingOccurrences(of: #""sha256": "abc""#,
+                                                 with: "\"sha256\": \"\(RuntimeStore.sha256Hex(Data(good.utf8)))\"")
+        let store = RuntimeStore(root: root, session: StubURLProtocol.session())
+        try Data(lock.utf8).write(to: store.cachedURL(for: "pyodide-lock.json"))
+        StubURLProtocol.requests = []
+
+        StubURLProtocol.replies = [(200, "tampered bytes")]
+        do {
+            _ = try await store.data(for: wheel)
+            XCTFail("a download with the wrong checksum was accepted")
+        } catch {
+            XCTAssertTrue(error is RuntimeStore.ChecksumError, "\(error)")
+        }
+        XCTAssertFalse(store.isCached(wheel), "a rejected download must not be cached")
+        XCTAssertEqual(StubURLProtocol.requests.first?.url, RuntimeStore.pyodideCDN.appendingPathComponent(wheel))
+
+        StubURLProtocol.replies = [(200, good)]
+        let data = try await store.data(for: wheel)
+        XCTAssertEqual(data, Data(good.utf8))
+        XCTAssertTrue(store.isCached(wheel))
+
+        // Served from the cache now: no further request.
+        StubURLProtocol.replies = []
+        let count = StubURLProtocol.requests.count
+        let again = try await store.data(for: wheel)
+        XCTAssertEqual(again, Data(good.utf8))
+        XCTAssertEqual(StubURLProtocol.requests.count, count)
+    }
+
+    func testFailedDownloadIsNotCached() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("CiderDL-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = RuntimeStore(root: root, session: StubURLProtocol.session())
+        try Data(lockJSON.utf8).write(to: store.cachedURL(for: "pyodide-lock.json"))
+        StubURLProtocol.replies = [(404, "Not found")]
+        do {
+            _ = try await store.data(for: "six-1.17.0.whl")
+            XCTFail("expected an error")
+        } catch {}
+        XCTAssertFalse(store.isCached("six-1.17.0.whl"))
+        // Unsafe names never reach the network.
+        StubURLProtocol.requests = []
+        do {
+            _ = try await store.data(for: "../Documents/secret")
+            XCTFail("expected an error")
+        } catch {}
+        XCTAssertTrue(StubURLProtocol.requests.isEmpty)
+    }
 }
 
 @MainActor

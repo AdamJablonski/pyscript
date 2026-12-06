@@ -36,11 +36,39 @@ final class IntegrationTests: XCTestCase {
         XCTAssertNotEqual(a, b)
     }
 
-    func testBridgeScriptExposesAPIs() {
-        let script = RunnerWebView.bridgeScript
-        for api in ["haptic", "runPython", "files", "clipboard", "share", "notify", "location", "runShortcut", "shortcut"] {
-            XCTAssertTrue(script.contains(api), "bridge is missing \(api)")
-        }
+    /// Every documented `cider.*` function exists in a running page (not just in the script text).
+    func testBridgeExposesAPIsAtRuntime() async throws {
+        let missing = try await HeadlessRunner().runJavaScript("""
+            const names = ["haptic", "python", "runPython", "pip", "files.read", "files.write", "files.list",
+              "clipboard.read", "clipboard.write", "share", "notify", "location", "runShortcut",
+              "shortcut.input", "shortcut.output"];
+            const get = (path) => path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), cider);
+            return names.filter((n) => typeof get(n) !== "function").join(",") + "|" + cider.platform;
+            """, input: nil)
+        XCTAssertEqual(missing, "|ios")
+    }
+
+    /// cider.files reads and writes inside the project only.
+    func testFilesAPIStaysInsideProject() async throws {
+        let store = ProjectStore(root: folder, templatesRoot: nil)
+        let project = try store.createEmpty(name: "Files")
+        try """
+        <!doctype html><script>
+        (async () => {
+          await cider.files.write("notes/a.txt", "hello");
+          const read = await cider.files.read("notes/a.txt");
+          const list = await cider.files.list();
+          let escaped = "no";
+          try { await cider.files.write("../outside.txt", "x"); escaped = "yes"; } catch (_) {}
+          try { await cider.files.read("../../etc/hosts"); escaped = "yes"; } catch (_) {}
+          cider.shortcut.output(JSON.stringify({ read, hasFile: list.includes("notes/a.txt"), escaped }));
+        })();
+        </script>
+        """.write(to: project.url.appendingPathComponent("index.html"), atomically: true, encoding: .utf8)
+        let output = try await HeadlessRunner().runProject(at: project.url, input: nil, timeout: .seconds(10))
+        XCTAssertEqual(output, #"{"read":"hello","hasFile":true,"escaped":"no"}"#)
+        XCTAssertEqual(try String(contentsOf: project.url.appendingPathComponent("notes/a.txt"), encoding: .utf8), "hello")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("outside.txt").path))
     }
 
     // MARK: Export

@@ -122,6 +122,20 @@ final class AssistantLogicTests: XCTestCase {
         assistant.undoLastApply(in: workspace)
         XCTAssertTrue(try workspace.read("app.js").contains("let taps = 0;"))
     }
+
+    /// Even if an edit with an unsafe path reaches the apply step, nothing is written outside the project.
+    func testApplyRejectsPathsOutsideProject() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("CiderAIPath-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ProjectStore(root: root)
+        let workspace = ProjectWorkspace(project: try store.create(name: "ai"))
+        let assistant = AssistantViewModel()
+        let plan = EditApplier.plan([EditBlock(path: "../evil.js", search: "", replace: "bad")]) { _ in nil }
+        assistant.apply(plan, to: workspace)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("evil.js").path))
+        XCTAssertNotNil(assistant.errorMessage)
+        XCTAssertFalse(assistant.canUndo)
+    }
 }
 
 final class RemoteProviderTests: XCTestCase {

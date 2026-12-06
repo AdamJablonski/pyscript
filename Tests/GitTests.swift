@@ -45,6 +45,14 @@ final class GitFSHandlerTests: XCTestCase {
         XCTAssertThrowsError(try fs.perform("rmdir", ["path": "/.git"])) { e in
             XCTAssertEqual((e as? GitFSHandler.FSError)?.code, "ENOTEMPTY")
         }
+        // A symlink in a cloned repository becomes a small file, never a real link that could
+        // point outside the project.
+        _ = try fs.perform("symlink", ["path": "/link", "target": "/etc/hosts"])
+        let attrs = try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("link").path)
+        XCTAssertEqual(attrs[.type] as? FileAttributeType, .typeRegular)
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("link"), encoding: .utf8), "/etc/hosts")
+        XCTAssertThrowsError(try fs.perform("writeFile", ["path": "/../escape", "data": ""]))
+        _ = try fs.perform("unlink", ["path": "/link"])
         _ = try fs.perform("unlink", ["path": "/.git/HEAD"])
         _ = try fs.perform("rmdir", ["path": "/.git"])
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(".git").path))

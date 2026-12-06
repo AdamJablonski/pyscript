@@ -25,6 +25,8 @@ actor RuntimeStore {
     ]
 
     let root: URL
+    /// Downloads go through this session (replaced in tests).
+    let session: URLSession
     private var inFlight: [String: Task<Data, Error>] = [:]
     private var lockCache: PyodideLock?
 
@@ -33,7 +35,8 @@ actor RuntimeStore {
         var errorDescription: String? { "\(file) did not match its published checksum and was not saved." }
     }
 
-    init(root: URL? = nil) {
+    init(root: URL? = nil, session: URLSession = .shared) {
+        self.session = session
         let base = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Runtimes/pyodide-\(Self.pyodideVersion)", isDirectory: true)
         self.root = base
@@ -69,7 +72,7 @@ actor RuntimeStore {
         // (checked after the await above, so concurrent requests share one download)
         if let task = inFlight[file] { return try await task.value }
         let task = Task<Data, Error> {
-            let (data, response) = try await URLSession.shared.data(from: Self.pyodideCDN.appendingPathComponent(file))
+            let (data, response) = try await session.data(from: Self.pyodideCDN.appendingPathComponent(file))
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                 throw URLError(.fileDoesNotExist)
             }
