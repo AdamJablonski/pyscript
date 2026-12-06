@@ -104,6 +104,7 @@ protocol AgentCodeRunning {
 
 @MainActor
 struct HeadlessCodeRunner: AgentCodeRunning {
+    nonisolated init() {}   // usable as a default argument
     func runJavaScript(_ code: String) async throws -> String {
         try await HeadlessRunner().runJavaScript(code, input: nil, timeout: .seconds(15))
     }
